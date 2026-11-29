@@ -1,4 +1,4 @@
-import { Search, Menu, X, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare } from "lucide-react";
+import { Search, Menu, X, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -42,7 +42,8 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
 
   const navItems = [
     { name: 'Home', href: '/', icon: Home, show: true },
-    { name: 'Jobs', href: '/#jobs', icon: Briefcase, show: !isRecruiter },
+    { name: 'Find Jobs', href: '/#jobs', icon: Briefcase, show: !isRecruiter },
+    { name: 'AI Job Agent', href: '/agent', icon: Sparkles, show: !isRecruiter, isAgent: true },
     { name: 'Salaries', href: '/salaries', icon: CircleDollarSign, show: true },
     { name: 'Blog', href: '/blog', icon: BookOpen, show: true },
     { name: 'My Board', href: '/dashboard', icon: LayoutDashboard, show: isAuthenticated && !isRecruiter },
@@ -100,10 +101,19 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
                       handleNavClick(item.href);
                     }
                   }}
-                  className="flex items-center gap-1.5 text-xs xl:text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary transition-all duration-200 relative after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-0.5 after:bottom-0 after:left-0 after:bg-primary after:origin-bottom-right after:transition-transform after:duration-300 hover:after:scale-x-100 hover:after:origin-bottom-left px-2 xl:px-3 py-2 rounded-lg hover:bg-primary/5"
+                  className={`flex items-center gap-1.5 text-xs xl:text-sm font-medium whitespace-nowrap transition-all duration-200 px-2.5 xl:px-3 py-1.5 rounded-xl ${
+                    item.isAgent
+                      ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shadow-sm hover:bg-indigo-100/70"
+                      : "text-muted-foreground hover:text-primary hover:bg-primary/5"
+                  }`}
                 >
-                  <item.icon className="h-4 w-4" />
+                  <item.icon className={`h-4 w-4 ${item.isAgent ? "text-indigo-600 dark:text-indigo-400" : ""}`} />
                   {item.name}
+                  {item.isAgent && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white ml-0.5 shadow-sm">
+                      FREE AI
+                    </span>
+                  )}
                 </a>
               ))}
             </nav>

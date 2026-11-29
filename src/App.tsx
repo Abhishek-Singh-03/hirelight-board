@@ -19,6 +19,7 @@ import JobDetail from "./pages/JobDetail";
 import ResetPassword from "./pages/ResetPassword";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
+import AgentDashboard from "./pages/AgentDashboard";
 import { ParticleBackground } from "./components/ParticleBackground";
 import { PageTransition } from "./components/PageTransition";
 
@@ -45,6 +46,8 @@ function AppRoutes() {
         <Route path="/community" element={<PageTransition><Community /></PageTransition>} />
         <Route path="/community/:shareCode" element={<PageTransition><Community /></PageTransition>} />
         <Route path="/salaries" element={<PageTransition><Salaries /></PageTransition>} />
+        <Route path="/agent" element={<PageTransition><AgentDashboard /></PageTransition>} />
+        <Route path="/ai-agent" element={<PageTransition><AgentDashboard /></PageTransition>} />
         <Route path="/jobs" element={<Navigate to="/" replace />} />
         <Route path="/jobs/:id" element={<PageTransition><JobDetail /></PageTransition>} />
         <Route path="/reset-password" element={<PageTransition><ResetPassword /></PageTransition>} />

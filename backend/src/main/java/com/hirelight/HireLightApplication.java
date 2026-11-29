@@ -77,6 +77,7 @@ public class HireLightApplication extends Application<HireLightConfiguration> {
         final PasswordResetDao passwordResetDao = jdbi.onDemand(PasswordResetDao.class);
         final EmailVerificationDao emailVerificationDao = jdbi.onDemand(EmailVerificationDao.class);
         final BlogDao blogDao = jdbi.onDemand(BlogDao.class);
+        final com.hirelight.db.AgentDao agentDao = jdbi.onDemand(com.hirelight.db.AgentDao.class);
 
         // --- ENABLE CORS FOR FRONTEND ---
         final FilterRegistration.Dynamic cors = environment.servlets().addFilter("CORS", CrossOriginFilter.class);
@@ -107,5 +108,6 @@ public class HireLightApplication extends Application<HireLightConfiguration> {
         environment.jersey().register(new com.hirelight.resources.SalaryResource(salaryDao));
         environment.jersey().register(new com.hirelight.resources.SitemapResource(jobDao, blogDao));
         environment.jersey().register(new com.hirelight.resources.BlogResource(blogDao));
+        environment.jersey().register(new com.hirelight.resources.AgentResource(agentDao, jobDao));
     }
 }

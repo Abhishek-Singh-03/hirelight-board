@@ -20,16 +20,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fetches real, active job listings (last 15 days) from official Greenhouse
- * and Lever public APIs. No API key required — these are public job feeds
- * that companies intentionally expose for partner syndication.
+ * Fetches real, active job listings (last 90 days) from official Greenhouse,
+ * Lever, Ashby, and SmartRecruiters public APIs. No API key required — these
+ * are public career feeds that companies intentionally expose for syndication.
  */
 public class JobSyncService {
 
     private static final Logger LOG = LoggerFactory.getLogger(JobSyncService.class);
-    // Jobs posted within this many days are considered active
     private static final int DAYS_BACK = 90;
-    private static final int SYSTEM_RECRUITER_ID = 1; // Your admin account ID
+    private static final int SYSTEM_RECRUITER_ID = 1;
 
     private final JobDao jobDao;
     private final HttpClient http;
@@ -59,6 +58,20 @@ public class JobSyncService {
         {"Browserstack",    "browserstack-1"},
         {"Setu",            "setu-api"},
         {"Exotel",          "exotel-1"},
+    };
+
+    // ── Ashby companies — VERIFIED public job boards ─────────────────────────
+    private static final String[][] ASHBY_COMPANIES = {
+        {"Notion",          "notion"},
+        {"Linear",          "linear"},
+        {"Ramp",            "ramp"},
+        {"Retool",          "retool"},
+    };
+
+    // ── SmartRecruiters companies — VERIFIED public career feeds ─────────────
+    private static final String[][] SMARTRECRUITERS_COMPANIES = {
+        {"Visa",            "Visa"},
+        {"Bosch",           "BoschGroup"},
     };
 
     public JobSyncService(JobDao jobDao) {
@@ -105,6 +118,32 @@ public class JobSyncService {
             }
         }
 
+        for (String[] company : ASHBY_COMPANIES) {
+            try {
+                SyncResult r = syncAshby(company[0], company[1]);
+                inserted += r.inserted;
+                skipped  += r.skipped;
+                LOG.info("[Ashby] {} → {} inserted, {} skipped", company[0], r.inserted, r.skipped);
+            } catch (Exception e) {
+                String msg = "Ashby/" + company[0] + ": " + e.getMessage();
+                errors.add(msg);
+                LOG.warn("[Ashby] {} failed: {}", company[0], e.getMessage());
+            }
+        }
+
+        for (String[] company : SMARTRECRUITERS_COMPANIES) {
+            try {
+                SyncResult r = syncSmartRecruiters(company[0], company[1]);
+                inserted += r.inserted;
+                skipped  += r.skipped;
+                LOG.info("[SmartRecruiters] {} → {} inserted, {} skipped", company[0], r.inserted, r.skipped);
+            } catch (Exception e) {
+                String msg = "SmartRecruiters/" + company[0] + ": " + e.getMessage();
+                errors.add(msg);
+                LOG.warn("[SmartRecruiters] {} failed: {}", company[0], e.getMessage());
+            }
+        }
+
         LOG.info("=== Sync Complete: {} inserted, {} skipped, {} errors ===", inserted, skipped, errors.size());
         return new SyncResult(inserted, skipped, errors);
     }
@@ -121,7 +160,6 @@ public class JobSyncService {
 
         for (JsonNode j : jobsArr) {
             try {
-                // Date check
                 String updatedAt = j.path("updated_at").asText("");
                 if (!updatedAt.isEmpty()) {
                     Instant jobDate = Instant.parse(updatedAt);
@@ -164,7 +202,6 @@ public class JobSyncService {
 
         for (JsonNode j : jobsArr) {
             try {
-                // Date check (Lever uses epoch millis)
                 long createdAtMs = j.path("createdAt").asLong(0);
                 if (createdAtMs > 0) {
                     Instant jobDate = Instant.ofEpochMilli(createdAtMs);
@@ -199,6 +236,93 @@ public class JobSyncService {
         return new SyncResult(inserted, skipped, List.of());
     }
 
+    // ── Ashby ──────────────────────────────────────────────────────────────────
+    private SyncResult syncAshby(String companyName, String companySlug) throws Exception {
+        String url = "https://api.ashbyhq.com/posting-api/job-board/" + companySlug;
+        String json = get(url);
+        JsonNode root = mapper.readTree(json);
+        JsonNode jobsArr = root.path("jobs");
+
+        int inserted = 0, skipped = 0;
+        Instant cutoff = Instant.now().minus(DAYS_BACK, ChronoUnit.DAYS);
+
+        for (JsonNode j : jobsArr) {
+            try {
+                String publishedAt = j.path("publishedAt").asText("");
+                if (!publishedAt.isEmpty()) {
+                    Instant jobDate = Instant.parse(publishedAt);
+                    if (jobDate.isBefore(cutoff)) { skipped++; continue; }
+                }
+
+                String title = j.path("title").asText("Unknown Role");
+                String location = j.path("location").asText("Remote");
+                String applyLink = j.path("jobUrl").asText("");
+                String descriptionHtml = j.path("descriptionHtml").asText("");
+                String description = descriptionHtml.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
+                String category = guessCategory(title, description);
+                String postedOn = formatDate(publishedAt);
+
+                if (applyLink.isEmpty()) { skipped++; continue; }
+
+                int result = jobDao.insertJobIfNotExists(
+                    title, companyName, location, applyLink,
+                    category, description, null, "Full-time",
+                    SYSTEM_RECRUITER_ID, postedOn,
+                    null, null, null, null, null
+                );
+                if (result > 0) inserted++; else skipped++;
+            } catch (Exception e) {
+                skipped++;
+                LOG.debug("Skipping Ashby job entry: {}", e.getMessage());
+            }
+        }
+        return new SyncResult(inserted, skipped, List.of());
+    }
+
+    // ── SmartRecruiters ────────────────────────────────────────────────────────
+    private SyncResult syncSmartRecruiters(String companyName, String companySlug) throws Exception {
+        String url = "https://api.smartrecruiters.com/v1/companies/" + companySlug + "/postings?limit=50";
+        String json = get(url);
+        JsonNode root = mapper.readTree(json);
+        JsonNode postings = root.path("content");
+
+        int inserted = 0, skipped = 0;
+        Instant cutoff = Instant.now().minus(DAYS_BACK, ChronoUnit.DAYS);
+
+        for (JsonNode j : postings) {
+            try {
+                String releasedDate = j.path("releasedDate").asText("");
+                if (!releasedDate.isEmpty()) {
+                    Instant jobDate = Instant.parse(releasedDate);
+                    if (jobDate.isBefore(cutoff)) { skipped++; continue; }
+                }
+
+                String title = j.path("name").asText("Unknown Role");
+                String city = j.path("location").path("city").asText("");
+                String country = j.path("location").path("country").asText("");
+                String location = (city.isEmpty() ? "" : city + ", ") + (country.isEmpty() ? "Global" : country);
+                String id = j.path("id").asText("");
+                String applyLink = id.isEmpty() ? "" : "https://jobs.smartrecruiters.com/" + companySlug + "/" + id;
+                String category = guessCategory(title, "");
+                String postedOn = formatDate(releasedDate);
+
+                if (applyLink.isEmpty()) { skipped++; continue; }
+
+                int result = jobDao.insertJobIfNotExists(
+                    title, companyName, location, applyLink,
+                    category, title, null, "Full-time",
+                    SYSTEM_RECRUITER_ID, postedOn,
+                    null, null, null, null, null
+                );
+                if (result > 0) inserted++; else skipped++;
+            } catch (Exception e) {
+                skipped++;
+                LOG.debug("Skipping SmartRecruiters job entry: {}", e.getMessage());
+            }
+        }
+        return new SyncResult(inserted, skipped, List.of());
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     private String get(String url) throws Exception {
@@ -224,7 +348,6 @@ public class JobSyncService {
 
     private String extractGreenhouseDescription(JsonNode j) {
         String raw = j.path("content").asText("");
-        // Strip HTML tags for a clean plain-text description
         return raw.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
     }
 
@@ -242,22 +365,13 @@ public class JobSyncService {
         return sb.toString().replaceAll("\\s+", " ").trim();
     }
 
-    /**
-     * Smart category guesser based on job title and description keywords.
-     * Uses word boundaries to avoid false matches (e.g. "internal" → "internship").
-     */
     private String guessCategory(String title, String desc) {
-        // Only use the title for category guessing — descriptions are too noisy
         String t = title.toLowerCase();
-        String combined = t + " " + desc.toLowerCase().substring(0, Math.min(desc.length(), 200));
-
-        // Use word boundary regex to avoid false positives like "internal" → "internship"
         if (java.util.regex.Pattern.compile("\\bintern\\b|\\binternship\\b").matcher(t).find()) return "internship";
         if (java.util.regex.Pattern.compile("\\bremote\\b").matcher(t).find())                  return "remote";
         if (java.util.regex.Pattern.compile("\\bfinance\\b|\\baccounting\\b|\\bbanking\\b").matcher(t).find()) return "finance";
         if (java.util.regex.Pattern.compile("\\bdesign\\b|\\bui\\b|\\bux\\b|\\bdesigner\\b").matcher(t).find()) return "design";
         if (java.util.regex.Pattern.compile("\\bfresher\\b|\\bgraduate\\b|\\bentry.level\\b").matcher(t).find()) return "fresher";
-        // Default for tech companies
         return "tech";
     }
 
