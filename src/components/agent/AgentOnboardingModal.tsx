@@ -233,18 +233,16 @@ export function AgentOnboardingModal({
                 <button
                   key={s.num}
                   onClick={() => setStep(s.num)}
-                  className={`flex items-center space-x-1.5 p-2 rounded-xl text-left transition-all ${
-                    isCurrent
+                  className={`flex items-center space-x-1.5 p-2 rounded-xl text-left transition-all ${isCurrent
                       ? "bg-indigo-600 text-white shadow-sm font-semibold"
                       : isPast
-                      ? "text-foreground bg-muted/60 hover:bg-muted"
-                      : "text-muted-foreground/60 cursor-not-allowed"
-                  }`}
+                        ? "text-foreground bg-muted/60 hover:bg-muted"
+                        : "text-muted-foreground/60 cursor-not-allowed"
+                    }`}
                   disabled={!isPast && !isCurrent}
                 >
-                  <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                    isCurrent ? "bg-white/20 text-white" : isPast ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"
-                  }`}>
+                  <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${isCurrent ? "bg-white/20 text-white" : isPast ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"
+                    }`}>
                     {s.num}
                   </span>
                   <span className="text-xs hidden md:inline truncate">{s.title}</span>
@@ -491,11 +489,10 @@ export function AgentOnboardingModal({
                               : [...p.workModes, mode],
                           }));
                         }}
-                        className={`px-4 py-2 rounded-xl text-xs font-medium border transition-all ${
-                          isSelected
+                        className={`px-4 py-2 rounded-xl text-xs font-medium border transition-all ${isSelected
                             ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
                             : "bg-muted/30 text-muted-foreground border-border hover:border-slate-400"
-                        }`}
+                          }`}
                       >
                         {mode}
                       </button>
@@ -506,249 +503,251 @@ export function AgentOnboardingModal({
             </div>
           )}
 
-          {/* STEP 4: AI SETUP (FREE BY DEFAULT) */}
+          {/* STEP 4: AI SETUP */}
           {step === 4 && (
             <div className="space-y-5">
               <div>
-                <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold mb-2">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>100% Free Forever • No Key Required</span>
-                </div>
-                <h3 className="text-xl font-bold text-foreground">Choose your matching engine</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  GoJobWise is completely free. You do <strong className="text-foreground">not</strong> need an AI API key to find jobs, calculate match scores, or track applications.
-                </p>
-              </div>
-
-              {/* Option 1: 100% Free Built-in Matching (Highlighted & Recommended) */}
-              <div className="p-4 rounded-2xl border-2 border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/20 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-bold text-sm text-foreground">Option 1: Built-in Free Matching Engine</span>
-                      <Badge className="bg-emerald-600 text-white text-[10px] font-bold">Recommended</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      Zero configuration needed. Evaluates your verified skills, experience, job titles, and remote/location preferences automatically.
-                    </p>
+                  <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold mb-2">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>AI Semantic Reasoning • BYOK Support</span>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shrink-0 shadow-sm"
-                    onClick={() => {
-                      setAiConfig((c) => ({ ...c, isValid: false }));
-                      setStep(5);
-                    }}
-                  >
-                    Use Free Engine (Skip Key) &rarr;
-                  </Button>
-                </div>
-              </div>
-
-              {/* Option 2: BYOK (Optional for power users) */}
-              <div className="p-4 rounded-2xl border border-border bg-muted/20 space-y-4">
-                <div className="space-y-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-bold text-sm text-foreground">Option 2: Connect Your Own AI Key (Optional)</span>
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">Power Users</Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Have an API key from Groq, Gemini, OpenAI, Claude, DeepSeek, or OpenRouter? Connect it for deep LLM reasoning and tailored interview prep.
+                  <h3 className="text-xl font-bold text-foreground">Choose your matching engine</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Connect your AI provider for deep semantic evaluations and interview prep, or continue with our built-in free engine.
                   </p>
                 </div>
 
-                <div className="space-y-3 pt-1">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">AI Provider</Label>
-                    <Select
-                      value={aiConfig.provider}
-                      onValueChange={(val: AiProvider) => {
-                        setAiConfig((c) => ({ ...c, provider: val, isValid: false }));
-                        setKeyTestResult(null);
-                      }}
-                    >
-                      <SelectTrigger className="h-9 text-xs rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="groq">Groq (Recommended - Free Tier, Fast Llama 3.3)</SelectItem>
-                        <SelectItem value="gemini">Google Gemini (Gemini 1.5 Flash - Free Tier)</SelectItem>
-                        <SelectItem value="openai">OpenAI (GPT-4o / GPT-4o-mini)</SelectItem>
-                        <SelectItem value="claude">Anthropic Claude (Claude 3.5 Sonnet / Haiku)</SelectItem>
-                        <SelectItem value="deepseek">DeepSeek (DeepSeek V3 / R1)</SelectItem>
-                        <SelectItem value="custom">Custom Endpoint (OpenRouter / Ollama / Local)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  {/* Option 1: AI Provider (Recommended) */}
+                  <div className="p-4 rounded-2xl border-2 border-indigo-500/30 bg-indigo-50/20 dark:bg-indigo-950/20 space-y-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-bold text-sm text-foreground">Option 1: Connect Your AI Key</span>
+                        <Badge className="bg-indigo-600 text-white text-[10px] font-bold">Recommended</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Groq and Gemini Flash provide free high-speed tier keys. Deep LLM reasoning unlocks transparent skill gap breakdowns and tailored interview preparation.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 pt-1">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">AI Provider</Label>
+                        <Select
+                          value={aiConfig.provider}
+                          onValueChange={(val: AiProvider) => {
+                            setAiConfig((c) => ({ ...c, provider: val, isValid: false }));
+                            setKeyTestResult(null);
+                          }}
+                        >
+                          <SelectTrigger className="h-9 text-xs rounded-xl">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="groq">Groq (Recommended - Free Tier, Fast Llama 3.3)</SelectItem>
+                            <SelectItem value="gemini">Google Gemini (Gemini 1.5 Flash - Free Tier)</SelectItem>
+                            <SelectItem value="openai">OpenAI (GPT-4o / GPT-4o-mini)</SelectItem>
+                            <SelectItem value="claude">Anthropic Claude (Claude 3.5 Sonnet / Haiku)</SelectItem>
+                            <SelectItem value="deepseek">DeepSeek (DeepSeek V3 / R1)</SelectItem>
+                            <SelectItem value="custom">Custom Endpoint (OpenRouter / Ollama / Local)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {aiConfig.provider === "custom" && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Base URL</Label>
+                            <Input
+                              placeholder="https://openrouter.ai/api/v1"
+                              value={aiConfig.customBaseUrl || ""}
+                              onChange={(e) => setAiConfig((c) => ({ ...c, customBaseUrl: e.target.value }))}
+                              className="h-9 text-xs font-mono rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Model Identifier</Label>
+                            <Input
+                              placeholder="e.g. meta-llama/llama-3.3-70b-instruct"
+                              value={aiConfig.model || ""}
+                              onChange={(e) => setAiConfig((c) => ({ ...c, model: e.target.value }))}
+                              className="h-9 text-xs font-mono rounded-xl"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">API Key</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            type="password"
+                            placeholder={
+                              aiConfig.provider === "groq"
+                                ? "gsk_..."
+                                : aiConfig.provider === "gemini"
+                                  ? "AIza..."
+                                  : aiConfig.provider === "claude"
+                                    ? "sk-ant-..."
+                                    : aiConfig.provider === "deepseek"
+                                      ? "sk-..."
+                                      : aiConfig.provider === "custom"
+                                        ? "sk-or-... or custom token"
+                                        : "sk-proj-..."
+                            }
+                            value={aiConfig.apiKey}
+                            onChange={(e) => {
+                              setAiConfig((c) => ({ ...c, apiKey: e.target.value, isValid: false }));
+                              setKeyTestResult(null);
+                            }}
+                            className="font-mono text-xs h-9 rounded-xl"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleTestKey}
+                            disabled={isTestingKey || !aiConfig.apiKey}
+                            className="rounded-xl text-xs h-9 shrink-0"
+                          >
+                            {isTestingKey ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                            Test Key
+                          </Button>
+                        </div>
+                      </div>
+
+                      {keyTestResult && (
+                        <div
+                          className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${keyTestResult.valid
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                              : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+                            }`}
+                        >
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>{keyTestResult.message}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  {aiConfig.provider === "custom" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  {/* Option 2: 100% Free Built-in Matching (Fast Start) */}
+                  <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-3">
+                    <div className="flex items-start justify-between gap-4">
                       <div className="space-y-1">
-                        <Label className="text-xs">Base URL</Label>
-                        <Input
-                          placeholder="https://openrouter.ai/api/v1"
-                          value={aiConfig.customBaseUrl || ""}
-                          onChange={(e) => setAiConfig((c) => ({ ...c, customBaseUrl: e.target.value }))}
-                          className="h-9 text-xs font-mono rounded-xl"
-                        />
+                        <div className="flex items-center space-x-2">
+                          <span className="font-bold text-sm text-foreground">Option 2: Built-in Free Matching Engine</span>
+                          <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                            Fast Start • No Key Needed
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          Zero configuration required. Evaluates your verified skills, experience, target titles, and location preferences completely free forever.
+                        </p>
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Model Identifier</Label>
-                        <Input
-                          placeholder="e.g. meta-llama/llama-3.3-70b-instruct"
-                          value={aiConfig.model || ""}
-                          onChange={(e) => setAiConfig((c) => ({ ...c, model: e.target.value }))}
-                          className="h-9 text-xs font-mono rounded-xl"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">API Key</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        type="password"
-                        placeholder={
-                          aiConfig.provider === "groq"
-                            ? "gsk_..."
-                            : aiConfig.provider === "gemini"
-                            ? "AIza..."
-                            : aiConfig.provider === "claude"
-                            ? "sk-ant-..."
-                            : aiConfig.provider === "deepseek"
-                            ? "sk-..."
-                            : aiConfig.provider === "custom"
-                            ? "sk-or-... or custom token"
-                            : "sk-proj-..."
-                        }
-                        value={aiConfig.apiKey}
-                        onChange={(e) => {
-                          setAiConfig((c) => ({ ...c, apiKey: e.target.value, isValid: false }));
-                          setKeyTestResult(null);
-                        }}
-                        className="font-mono text-xs h-9 rounded-xl"
-                      />
                       <Button
                         type="button"
-                        variant="outline"
                         size="sm"
-                        onClick={handleTestKey}
-                        disabled={isTestingKey || !aiConfig.apiKey}
-                        className="rounded-xl text-xs h-9 shrink-0"
+                        variant="outline"
+                        className="border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 text-xs font-semibold rounded-xl shrink-0"
+                        onClick={() => {
+                          setAiConfig((c) => ({ ...c, isValid: false }));
+                          setStep(5);
+                        }}
                       >
-                        {isTestingKey ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                        Test Key
+                        Use Free Engine (Skip Key) &rarr;
                       </Button>
                     </div>
                   </div>
+                </div>
+          )}
 
-                  {keyTestResult && (
-                    <div
-                      className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${
-                        keyTestResult.valid
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                          : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
-                      }`}
-                    >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>{keyTestResult.message}</span>
+                {/* STEP 5: REVIEW & ACTIVATE */}
+                {step === 5 && (
+                  <div className="space-y-6">
+                    <div>
+                      <h3 className="text-xl font-bold text-foreground">Review and activate your AI Agent</h3>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Everything is configured. Review your agent setup below and launch your automated discovery process.
+                      </p>
                     </div>
+
+                    <div className="bg-muted/30 border border-border rounded-xl p-5 space-y-4">
+                      <div className="flex justify-between items-start pb-3 border-b border-border">
+                        <div>
+                          <span className="text-xs text-muted-foreground uppercase font-semibold">Candidate Headline</span>
+                          <p className="text-sm font-bold text-foreground">{profile.headline || "Software Engineer"}</p>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs text-muted-foreground uppercase font-semibold">Experience</span>
+                          <p className="text-sm font-bold text-foreground">{profile.experienceYears} Years</p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-xs text-muted-foreground uppercase font-semibold">Verified Skills</span>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {profile.skills.slice(0, 10).map((s) => (
+                            <Badge key={s} variant="secondary" className="text-xs">
+                              {s}
+                            </Badge>
+                          ))}
+                          {profile.skills.length > 10 && (
+                            <span className="text-xs text-muted-foreground self-center">
+                              +{profile.skills.length - 10} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-xs text-muted-foreground uppercase font-semibold">Target Roles & Locations</span>
+                        <p className="text-xs text-foreground mt-1">
+                          {preferences.desiredTitles.join(", ")} &bull; {preferences.preferredLocations.join(", ")} (
+                          {preferences.workModes.join("/")})
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Matching Tier:</span>
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                          {aiConfig.isValid ? `BYOK AI Active (${aiConfig.provider.toUpperCase()})` : "Free Rule Matching Engine"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Bottom Controls */}
+              <div className="p-4 bg-muted/40 border-t border-border flex items-center justify-between">
+                {step > 1 ? (
+                  <Button variant="ghost" size="sm" onClick={() => setStep(step - 1)}>
+                    <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
+                  </Button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center space-x-2">
+                  {step < 5 ? (
+                    <Button
+                      size="sm"
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                      onClick={() => setStep(step + 1)}
+                    >
+                      Continue <ArrowRight className="h-4 w-4 ml-1.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20"
+                      onClick={handleFinish}
+                    >
+                      <CheckCircle2 className="h-4 w-4 mr-1.5" /> Activate Search Agent
+                    </Button>
                   )}
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* STEP 5: REVIEW & ACTIVATE */}
-          {step === 5 && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-xl font-bold text-foreground">Review and activate your AI Agent</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Everything is configured. Review your agent setup below and launch your automated discovery process.
-                </p>
-              </div>
-
-              <div className="bg-muted/30 border border-border rounded-xl p-5 space-y-4">
-                <div className="flex justify-between items-start pb-3 border-b border-border">
-                  <div>
-                    <span className="text-xs text-muted-foreground uppercase font-semibold">Candidate Headline</span>
-                    <p className="text-sm font-bold text-foreground">{profile.headline || "Software Engineer"}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-muted-foreground uppercase font-semibold">Experience</span>
-                    <p className="text-sm font-bold text-foreground">{profile.experienceYears} Years</p>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-xs text-muted-foreground uppercase font-semibold">Verified Skills</span>
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {profile.skills.slice(0, 10).map((s) => (
-                      <Badge key={s} variant="secondary" className="text-xs">
-                        {s}
-                      </Badge>
-                    ))}
-                    {profile.skills.length > 10 && (
-                      <span className="text-xs text-muted-foreground self-center">
-                        +{profile.skills.length - 10} more
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-xs text-muted-foreground uppercase font-semibold">Target Roles & Locations</span>
-                  <p className="text-xs text-foreground mt-1">
-                    {preferences.desiredTitles.join(", ")} &bull; {preferences.preferredLocations.join(", ")} (
-                    {preferences.workModes.join("/")})
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Matching Tier:</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                    {aiConfig.isValid ? `BYOK AI Active (${aiConfig.provider.toUpperCase()})` : "Free Rule Matching Engine"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Modal Bottom Controls */}
-        <div className="p-4 bg-muted/40 border-t border-border flex items-center justify-between">
-          {step > 1 ? (
-            <Button variant="ghost" size="sm" onClick={() => setStep(step - 1)}>
-              <ArrowLeft className="h-4 w-4 mr-1.5" /> Back
-            </Button>
-          ) : (
-            <div />
-          )}
-
-          <div className="flex items-center space-x-2">
-            {step < 5 ? (
-              <Button
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
-                onClick={() => setStep(step + 1)}
-              >
-                Continue <ArrowRight className="h-4 w-4 ml-1.5" />
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20"
-                onClick={handleFinish}
-              >
-                <CheckCircle2 className="h-4 w-4 mr-1.5" /> Activate Search Agent
-              </Button>
-            )}
-          </div>
-        </div>
-      </DialogContent>
+            </DialogContent>
     </Dialog>
-  );
+        );
 }
