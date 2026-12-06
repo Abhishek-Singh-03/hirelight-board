@@ -130,8 +130,16 @@ export default function AgentDashboard() {
   };
 
   // Run Real Discovery Engine (Fast Pre-Rank + Top 20 Parallel AI)
-  const runJobDiscovery = async () => {
-    if (!profile) {
+  const runJobDiscovery = async (override?: {
+    profile?: CandidateProfile;
+    preferences?: AgentSearchPreferences;
+    aiConfig?: UserAiConfiguration;
+  }) => {
+    const activeProfile = override?.profile || profile;
+    const activePreferences = override?.preferences || preferences;
+    const activeAiConfig = override?.aiConfig || aiConfig;
+
+    if (!activeProfile) {
       setOnboardingOpen(true);
       return;
     }
@@ -140,8 +148,8 @@ export default function AgentDashboard() {
     setSearchStatusMsg("Initializing multi-source discovery (GoJobWise Database + Live Greenhouse, Lever, Ashby feeds)...");
 
     try {
-      // 1. Fetch available jobs from both internal database & live external company feeds
-      const rawJobs = await discoverJobsFromAllSources(preferences, (status) => setSearchStatusMsg(status));
+      // 1. Fetch available jobs from both internal database & live external company feeds tailored to user's target roles
+      const rawJobs = await discoverJobsFromAllSources(activePreferences, (status) => setSearchStatusMsg(status));
 
       setSearchStatusMsg(`Scoring ${rawJobs.length.toLocaleString()} opportunities against your profile & preferences...`);
       await new Promise((r) => setTimeout(r, 40));
@@ -149,12 +157,12 @@ export default function AgentDashboard() {
       // 2. High-speed in-memory pre-ranking (< 100ms for 2,000+ jobs)
       const preRanked: EvaluatedJobMatch[] = rawJobs.map((job) => ({
         job,
-        evaluation: evaluateRuleMatch(profile, preferences, job),
+        evaluation: evaluateRuleMatch(activeProfile, activePreferences, job),
         status: savedJobIds.has(String(job.id)) ? "saved" : "discovered",
       }));
 
-      // Filter out completely non-matching jobs (< 15% score) to keep results top tier
-      const relevantPool = preRanked.filter((m) => m.evaluation.matchScore >= 15);
+      // Keep genuinely relevant jobs (>= 25% alignment) sorted highest-first
+      const relevantPool = preRanked.filter((m) => m.evaluation.matchScore >= 25);
       const sortedPool = (relevantPool.length >= 10 ? relevantPool : preRanked).sort(
         (a, b) => b.evaluation.matchScore - a.evaluation.matchScore
       );
@@ -165,8 +173,8 @@ export default function AgentDashboard() {
       // 3. Process the first batch (top 20 jobs) with highest matches on top
       const initialBatch = sortedPool.slice(0, 20);
 
-      if (aiConfig.isValid && aiConfig.apiKey) {
-        setSearchStatusMsg(`Applying deep ${aiConfig.provider.toUpperCase()} AI reasoning to top matches in parallel...`);
+      if (activeAiConfig.isValid && activeAiConfig.apiKey) {
+        setSearchStatusMsg(`Applying deep ${activeAiConfig.provider.toUpperCase()} AI reasoning to top matches in parallel...`);
         // Parallel batches of 5 for ultra-fast response
         const chunkSize = 5;
         for (let i = 0; i < initialBatch.length; i += chunkSize) {
@@ -174,7 +182,7 @@ export default function AgentDashboard() {
           await Promise.all(
             chunk.map(async (item) => {
               try {
-                const aiEval = await evaluateJobWithBYOK(profile, preferences, item.job, aiConfig);
+                const aiEval = await evaluateJobWithBYOK(activeProfile, activePreferences, item.job, activeAiConfig);
                 item.evaluation = aiEval;
               } catch (e) {
                 // Keep rule evaluation fallback
@@ -349,167 +357,151 @@ export default function AgentDashboard() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header searchTerm="" onSearchChange={() => { }} onSearchSubmit={() => { }} />
 
-      <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl space-y-8">
-        {/* Welcome Header */}
+      <main className="flex-1 container mx-auto px-4 py-6 sm:py-8 max-w-6xl space-y-6">
+        {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                {getGreeting()}! Let's find your next opportunity.
-              </h1>
-              <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold">
-                100% Free Forever • No AI Key Needed
-              </Badge>
-            </div>
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              {getGreeting()} — Job Match Dashboard
+            </h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Your personal job search agent discovers and evaluates opportunities across GoJobWise and live tech boards completely free.
+              Personalized job recommendations ranked from GoJobWise and company career boards.
             </p>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 w-full md:w-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full md:w-auto">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setAiSettingsOpen(true)}
-              className="border-border hover:bg-muted text-xs rounded-xl flex-1 sm:flex-initial"
+              className="text-xs"
             >
-              <KeyRound className="h-3.5 w-3.5 mr-1.5 text-indigo-500" />
-              {aiConfig.isValid ? "AI Key (Active)" : "Optional AI Key (BYOK)"}
+              <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+              {aiConfig.isValid ? "AI Key Active" : "AI Settings"}
             </Button>
 
             <Button
               variant="outline"
               size="sm"
               onClick={() => setOnboardingOpen(true)}
-              className="border-border hover:bg-muted text-xs rounded-xl flex-1 sm:flex-initial"
+              className="text-xs"
             >
-              <Sliders className="h-3.5 w-3.5 mr-1.5" /> Edit Profile & Preferences
+              <Sliders className="h-3.5 w-3.5 mr-1.5" /> Update Resume
             </Button>
           </div>
         </div>
 
         {/* 4 Summary Stat Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="rounded-2xl border-border/80 shadow-sm bg-card">
-            <CardContent className="p-5">
-              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider block">
-                Jobs Discovered
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <Card className="rounded-lg border-border bg-card">
+            <CardContent className="p-3.5 sm:p-4">
+              <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide block">
+                Matched Pool
               </span>
-              <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-foreground">{stats.jobsDiscovered}</span>
+              <div className="mt-1.5 flex items-baseline justify-between">
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{stats.jobsDiscovered}</span>
                 <Search className="h-4 w-4 text-muted-foreground" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-border/80 shadow-sm bg-card">
-            <CardContent className="p-5">
-              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider block">
-                Strong Matches (&gt;65%)
+          <Card className="rounded-lg border-border bg-card">
+            <CardContent className="p-3.5 sm:p-4">
+              <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide block">
+                Strong Matches
               </span>
-              <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+              <div className="mt-1.5 flex items-baseline justify-between">
+                <span className="text-xl sm:text-2xl font-bold text-primary">
                   {stats.matchingProfileCount}
                 </span>
-                <TrendingUp className="h-4 w-4 text-indigo-500" />
+                <TrendingUp className="h-4 w-4 text-primary" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-border/80 shadow-sm bg-card">
-            <CardContent className="p-5">
-              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider block">
-                Jobs Saved
+          <Card className="rounded-lg border-border bg-card">
+            <CardContent className="p-3.5 sm:p-4">
+              <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide block">
+                Saved Jobs
               </span>
-              <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-foreground">{stats.jobsSaved}</span>
+              <div className="mt-1.5 flex items-baseline justify-between">
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{stats.jobsSaved}</span>
                 <Bookmark className="h-4 w-4 text-muted-foreground" />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl border-border/80 shadow-sm bg-card">
-            <CardContent className="p-5">
-              <span className="text-xs text-muted-foreground font-semibold uppercase tracking-wider block">
-                Applications Tracked
+          <Card className="rounded-lg border-border bg-card">
+            <CardContent className="p-3.5 sm:p-4">
+              <span className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide block">
+                Applied
               </span>
-              <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <div className="mt-1.5 flex items-baseline justify-between">
+                <span className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                   {stats.applicationsSubmitted}
                 </span>
-                <Send className="h-4 w-4 text-emerald-500" />
+                <Send className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Main Agent Control Section */}
-        <Card className="rounded-3xl border border-indigo-200/80 dark:border-indigo-900/50 shadow-md bg-gradient-to-br from-indigo-50/40 via-card to-background dark:from-indigo-950/20 p-4 sm:p-7">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+        {/* Profile Summary & Search Action */}
+        <Card className="rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-2 w-full md:w-auto">
-              <div className="flex items-center space-x-2.5">
-                <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25 shrink-0">
-                  <Sparkles className="h-5 w-5" />
-                </div>
+              <div className="flex items-center justify-between sm:justify-start gap-3">
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-foreground">Your Job Search Agent</h2>
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">
+                    {profile?.headline || "Job Search Profile"}
+                  </h2>
                   <span className="text-xs text-muted-foreground">
-                    Status:{" "}
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {isSearching ? "Searching..." : "Ready"}
-                    </span>{" "}
-                    &bull; Last Run: {lastSearchTime || "Just now"}
+                    {isSearching ? "Searching listings..." : "Ready"} &bull; Last updated: {lastSearchTime || "Not run yet"}
                   </span>
                 </div>
               </div>
 
-              {/* Preferences Summary */}
-              <div className="flex flex-wrap gap-1.5 sm:gap-2 text-xs pt-1">
-                <span className="px-2.5 py-1 bg-background/80 border border-border rounded-lg text-foreground font-medium">
+              <div className="flex flex-wrap gap-1.5 text-xs pt-1">
+                <Badge variant="secondary" className="font-normal">
                   Roles: {preferences.desiredTitles.slice(0, 3).join(", ")}
-                </span>
-                <span className="px-2.5 py-1 bg-background/80 border border-border rounded-lg text-foreground font-medium">
-                  Locations: {preferences.preferredLocations.slice(0, 2).join(", ")} ({preferences.workModes.join("/")})
-                </span>
-                <span className="px-2.5 py-1 bg-background/80 border border-border rounded-lg text-foreground font-medium">
+                </Badge>
+                <Badge variant="secondary" className="font-normal">
+                  Locations: {preferences.preferredLocations.slice(0, 2).join(", ")}
+                </Badge>
+                <Badge variant="secondary" className="font-normal">
                   Exp: {preferences.minExperience}-{preferences.maxExperience} Yrs
-                </span>
-                <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${aiConfig.isValid
-                  ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
-                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                  }`}>
-                  {aiConfig.isValid ? `AI Active (${aiConfig.provider.toUpperCase()})` : "✓ 100% Free Engine (No Key Needed)"}
-                </span>
+                </Badge>
+                <Badge variant="outline" className="font-normal">
+                  {aiConfig.isValid ? `AI: ${aiConfig.provider.toUpperCase()}` : "Built-in Free Matcher"}
+                </Badge>
               </div>
             </div>
 
-            {/* Main Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0 pt-2 sm:pt-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setOnboardingOpen(true)}
-                className="rounded-xl border-border w-full sm:w-auto text-xs sm:text-sm"
+                className="w-full sm:w-auto text-xs"
               >
-                Edit Search Preferences
+                Edit Preferences
               </Button>
 
               <Button
-                onClick={runJobDiscovery}
+                size="sm"
+                onClick={() => runJobDiscovery()}
                 disabled={isSearching}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl px-5 shadow-lg shadow-indigo-600/20 w-full sm:w-auto text-xs sm:text-sm"
+                className="w-full sm:w-auto text-xs"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isSearching ? "animate-spin" : ""}`} />
-                {isSearching ? "Finding Jobs..." : "Find Jobs for Me"}
+                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isSearching ? "animate-spin" : ""}`} />
+                {isSearching ? "Searching..." : "Find Matching Jobs"}
               </Button>
             </div>
           </div>
 
-          {/* Progress / Status banner */}
           {searchStatusMsg && (
-            <div className="mt-4 p-3 rounded-xl bg-background/90 border border-border text-xs flex items-center space-x-2 text-muted-foreground">
-              <div className="h-2 w-2 rounded-full bg-indigo-600 animate-pulse shrink-0" />
-              <span className="truncate">{searchStatusMsg}</span>
+            <div className="mt-3 p-2.5 rounded-lg bg-muted/40 border border-border text-xs text-muted-foreground truncate">
+              {searchStatusMsg}
             </div>
           )}
         </Card>
@@ -518,9 +510,11 @@ export default function AgentDashboard() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-lg font-bold text-foreground">Matching Opportunities ({filteredMatches.length})</h3>
+              <h3 className="text-base sm:text-lg font-semibold text-foreground">
+                Matching Jobs ({filteredMatches.length})
+              </h3>
               <p className="text-xs text-muted-foreground">
-                Ranked by objective skill overlap and candidate profile alignment.
+                Sorted by skill overlap and role match score.
               </p>
             </div>
 
@@ -529,47 +523,51 @@ export default function AgentDashboard() {
               <div className="relative w-full sm:w-48">
                 <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Filter roles or companies..."
+                  placeholder="Filter title or company..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 sm:h-8 pl-8 text-xs rounded-xl border-border bg-background w-full"
+                  className="h-9 sm:h-8 pl-8 text-xs w-full"
                 />
               </div>
 
-              <div className="flex items-center space-x-1 p-0.5 bg-muted/60 border border-border/60 rounded-xl text-xs overflow-x-auto max-w-full">
+              <div className="flex items-center space-x-1 p-0.5 bg-muted border border-border rounded-lg text-xs overflow-x-auto max-w-full">
                 <button
                   type="button"
                   onClick={() => setFilterScore("all")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all shrink-0 ${filterScore === "all" ? "bg-background text-foreground shadow-sm font-semibold" : "text-muted-foreground hover:text-foreground"
-                    }`}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium shrink-0 ${
+                    filterScore === "all" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                  }`}
                 >
                   All
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilterScore("80")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all shrink-0 ${filterScore === "80" ? "bg-background text-foreground shadow-sm font-semibold text-emerald-600 dark:text-emerald-400" : "text-muted-foreground hover:text-foreground"
-                    }`}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium shrink-0 ${
+                    filterScore === "80" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                  }`}
                 >
-                  &gt; 80% Match
+                  80%+
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilterScore("70")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all shrink-0 ${filterScore === "70" ? "bg-background text-foreground shadow-sm font-semibold text-indigo-600 dark:text-indigo-400" : "text-muted-foreground hover:text-foreground"
-                    }`}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium shrink-0 ${
+                    filterScore === "70" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                  }`}
                 >
-                  &gt; 70% Match
+                  70%+
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={() => setFilterLocation(filterLocation === "remote" ? "all" : "remote")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all shrink-0 ${filterLocation === "remote"
-                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                  : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                  }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border shrink-0 ${
+                  filterLocation === "remote"
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-muted-foreground border-border hover:text-foreground"
+                }`}
               >
                 Remote Only
               </button>
@@ -578,7 +576,7 @@ export default function AgentDashboard() {
 
           {/* Job List Feed */}
           {filteredMatches.length > 0 ? (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredMatches.map((match) => (
                   <AgentJobCard
@@ -594,28 +592,26 @@ export default function AgentDashboard() {
                 ))}
               </div>
 
-              {/* Paginated Infinite Loading Control */}
               {allRankedPool.length > matches.length && (
-                <div className="flex flex-col items-center justify-center pt-6 pb-2 space-y-2.5">
+                <div className="flex flex-col items-center justify-center pt-4 pb-2 space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Showing <span className="font-semibold text-foreground">{matches.length}</span> of{" "}
-                    <span className="font-semibold text-foreground">{allRankedPool.length}</span> ranked opportunities
+                    Showing {matches.length} of {allRankedPool.length} matching jobs
                   </p>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handleLoadMore}
                     disabled={isLoadingMore}
-                    className="rounded-2xl border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 bg-background px-6 py-2 text-xs font-semibold shadow-sm transition-all hover:scale-105"
+                    className="text-xs"
                   >
                     {isLoadingMore ? (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin text-indigo-500" />
-                        Evaluating next {Math.min(10, allRankedPool.length - matches.length)} with AI...
+                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                        Loading more...
                       </>
                     ) : (
                       <>
-                        Load Next 10 Opportunities <ChevronDown className="h-3.5 w-3.5 ml-1.5" />
+                        Load Next 10 Jobs <ChevronDown className="h-3.5 w-3.5 ml-1.5" />
                       </>
                     )}
                   </Button>
@@ -632,7 +628,7 @@ export default function AgentDashboard() {
               <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-4">
                 Click "Find Jobs for Me" above to run an automated search across GoJobWise and verified company boards.
               </p>
-              <Button onClick={runJobDiscovery} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
+              <Button onClick={() => runJobDiscovery()} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
                 Run First Discovery Search
               </Button>
             </Card>
@@ -654,7 +650,7 @@ export default function AgentDashboard() {
           AgentStorage.saveProfile(newProfile, user?.token);
           AgentStorage.savePreferences(newPrefs, user?.token);
           AgentStorage.saveAiConfig(newAi, user?.token);
-          runJobDiscovery();
+          runJobDiscovery({ profile: newProfile, preferences: newPrefs, aiConfig: newAi });
         }}
       />
 

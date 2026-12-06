@@ -94,7 +94,7 @@ export function AiSettingsModal({ open, onOpenChange, config, onSave, onDelete }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-background border border-border rounded-2xl shadow-xl">
+      <DialogContent className="w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-background border border-border rounded-xl shadow-xl">
         <DialogHeader>
           <div className="flex items-center space-x-2">
             <div className="h-9 w-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 dark:text-indigo-400">

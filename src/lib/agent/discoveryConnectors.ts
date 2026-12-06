@@ -129,7 +129,7 @@ async function fetchCompanyFeed(source: LiveCompanySource): Promise<Job[]> {
 
 /**
  * Combined Multi-Source Discovery Engine.
- * 1. Pulls from GoJobWise TiDB Database (2,400+ jobs)
+ * 1. Pulls personalized + latest listings from GoJobWise TiDB Database (2,400+ jobs)
  * 2. Simultaneously queries live public external feeds (Greenhouse, Lever, Ashby)
  * 3. Normalizes, deduplicates by applyLink, and returns unified list
  */
@@ -137,23 +137,44 @@ export async function discoverJobsFromAllSources(
   preferences: AgentSearchPreferences | null,
   onProgress?: (msg: string) => void
 ): Promise<Job[]> {
-  onProgress?.("1/3 Querying GoJobWise database of 2,400+ listings...");
+  onProgress?.("1/3 Querying GoJobWise database tailored to your profile...");
 
   const allJobs: Job[] = [];
   const seenApplyLinks = new Set<string>();
 
-  // 1. Fetch from GoJobWise Database
+  const addUniqueJobs = (list: Job[]) => {
+    let added = 0;
+    list.forEach((j) => {
+      if (j.applyLink && !seenApplyLinks.has(j.applyLink)) {
+        seenApplyLinks.add(j.applyLink);
+        allJobs.push(j);
+        added++;
+      }
+    });
+    return added;
+  };
+
+  // 1. Fetch from GoJobWise Database: run targeted queries for candidate's desired titles + broad recent pool
   try {
-    const res = await fetch(`${API_BASE_URL}/jobs?pageSize=50`);
-    if (res.ok) {
-      const data = await res.json();
-      const dbJobs: Job[] = Array.isArray(data.jobs) ? data.jobs : Array.isArray(data) ? data : [];
-      dbJobs.forEach((j) => {
-        if (j.applyLink && !seenApplyLinks.has(j.applyLink)) {
-          seenApplyLinks.add(j.applyLink);
-          allJobs.push(j);
-        }
-      });
+    const dbRequests: Promise<Response>[] = [
+      fetch(`${API_BASE_URL}/jobs?pageSize=100`),
+    ];
+
+    const primaryTitles = (preferences?.desiredTitles || []).slice(0, 2);
+    for (const title of primaryTitles) {
+      const q = encodeURIComponent(title.trim());
+      if (q) {
+        dbRequests.push(fetch(`${API_BASE_URL}/jobs?search=${q}&pageSize=60`));
+      }
+    }
+
+    const dbResponses = await Promise.allSettled(dbRequests);
+    for (const res of dbResponses) {
+      if (res.status === "fulfilled" && res.value.ok) {
+        const data = await res.value.json().catch(() => null);
+        const dbJobs: Job[] = Array.isArray(data?.jobs) ? data.jobs : Array.isArray(data) ? data : [];
+        addUniqueJobs(dbJobs);
+      }
     }
   } catch (e) {
     console.warn("Could not query GoJobWise DB, relying on live feeds", e);
@@ -162,21 +183,13 @@ export async function discoverJobsFromAllSources(
   // 2. Fetch from Live External Company Career Feeds in Parallel
   onProgress?.("2/3 Connecting to live public career feeds (Greenhouse, Lever, Ashby)...");
 
-  // Pick a randomized subset of feeds per search to avoid flooding
-  const feedsToQuery = PUBLIC_COMPANY_FEEDS.slice(0, 6);
-  const feedPromises = feedsToQuery.map((feed) => fetchCompanyFeed(feed));
+  const feedPromises = PUBLIC_COMPANY_FEEDS.map((feed) => fetchCompanyFeed(feed));
   const feedResults = await Promise.allSettled(feedPromises);
 
   let externalCount = 0;
   feedResults.forEach((res) => {
     if (res.status === "fulfilled" && Array.isArray(res.value)) {
-      res.value.forEach((job) => {
-        if (job.applyLink && !seenApplyLinks.has(job.applyLink)) {
-          seenApplyLinks.add(job.applyLink);
-          allJobs.push(job);
-          externalCount++;
-        }
-      });
+      externalCount += addUniqueJobs(res.value);
     }
   });
 

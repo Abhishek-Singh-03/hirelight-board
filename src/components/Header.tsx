@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import logo from "@/assets/logo.png";
 
@@ -101,19 +102,14 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
                       handleNavClick(item.href);
                     }
                   }}
-                  className={`flex items-center gap-1.5 text-xs xl:text-sm font-medium whitespace-nowrap transition-all duration-200 px-2.5 xl:px-3 py-1.5 rounded-xl ${
+                  className={`flex items-center gap-1.5 text-xs xl:text-sm font-medium whitespace-nowrap transition-colors duration-200 px-2.5 xl:px-3 py-1.5 rounded-lg ${
                     item.isAgent
-                      ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 shadow-sm hover:bg-indigo-100/70"
+                      ? "text-primary bg-primary/10 hover:bg-primary/15"
                       : "text-muted-foreground hover:text-primary hover:bg-primary/5"
                   }`}
                 >
-                  <item.icon className={`h-4 w-4 ${item.isAgent ? "text-indigo-600 dark:text-indigo-400" : ""}`} />
+                  <item.icon className="h-4 w-4" />
                   {item.name}
-                  {item.isAgent && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white ml-0.5 shadow-sm">
-                      FREE AI
-                    </span>
-                  )}
                 </a>
               ))}
             </nav>
@@ -161,67 +157,69 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
           </Button>
         </div>
 
-        {/* Mobile Menu */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden fixed top-16 left-0 right-0 bottom-0 z-[90] bg-background border-t border-border shadow-2xl overflow-y-auto animate-fade-in">
-            <nav className="flex flex-col p-4 space-y-1">
-              {navItems.map((item) => (
-                <a
-                  key={item.name}
-                  href={item.href}
-                  onClick={(e) => {
-                    if (item.href === '/#jobs' && window.location.pathname === '/') {
-                      e.preventDefault();
-                      handleNavClick(item.href);
-                      setIsMobileMenuOpen(false);
-                    } else {
-                      setIsMobileMenuOpen(false);
-                    }
-                  }}
-                  className="flex items-center gap-3 text-base font-medium text-foreground hover:text-primary transition-colors duration-200 px-4 py-4 rounded-xl hover:bg-primary/10 border border-transparent hover:border-primary/20"
-                >
-                  <item.icon className="h-5 w-5 shrink-0 text-primary" />
-                  {item.name}
-                </a>
-              ))}
-              
-              {/* Mobile Auth Buttons */}
-              <div className="border-t border-border/50 pt-4 mt-2">
-                {isAuthenticated ? (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/10 border border-primary/20 text-primary text-sm font-semibold">
-                      <User className="h-4 w-4 shrink-0" />
-                      <div className="flex flex-col min-w-0">
-                        <span className="truncate">{user?.name}</span>
-                        <span className="text-[10px] opacity-75 font-normal">({user?.role})</span>
+        {/* Mobile Menu rendered in Portal so header backdrop-blur does not clip fixed drawer */}
+        {isMobileMenuOpen &&
+          createPortal(
+            <div className="md:hidden fixed top-16 left-0 right-0 bottom-0 z-[100] bg-background border-t border-border shadow-2xl overflow-y-auto">
+              <nav className="flex flex-col p-4 space-y-1 pb-20">
+                {navItems.map((item) => (
+                  <a
+                    key={item.name}
+                    href={item.href}
+                    onClick={(e) => {
+                      if (item.href === '/#jobs' && window.location.pathname === '/') {
+                        e.preventDefault();
+                        handleNavClick(item.href);
+                        setIsMobileMenuOpen(false);
+                      } else {
+                        setIsMobileMenuOpen(false);
+                      }
+                    }}
+                    className="flex items-center gap-3 text-sm font-medium text-foreground hover:text-primary transition-colors px-3 py-3 rounded-lg hover:bg-muted"
+                  >
+                    <item.icon className="h-4 w-4 shrink-0 text-primary" />
+                    <span>{item.name}</span>
+                  </a>
+                ))}
+
+                {/* Mobile Auth Buttons */}
+                <div className="border-t border-border pt-4 mt-3">
+                  {isAuthenticated ? (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted text-foreground text-sm font-medium">
+                        <User className="h-4 w-4 shrink-0 text-primary" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="truncate">{user?.name}</span>
+                          <span className="text-[11px] text-muted-foreground">({user?.role})</span>
+                        </div>
                       </div>
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive text-sm"
+                        onClick={() => {
+                          logout();
+                          setIsMobileMenuOpen(false);
+                        }}
+                      >
+                        <LogOut className="h-4 w-4" /> Logout
+                      </Button>
                     </div>
-                    <Button 
-                      variant="ghost" 
-                      className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive text-sm" 
+                  ) : (
+                    <Button
+                      className="w-full gap-2"
                       onClick={() => {
-                        logout();
+                        window.location.href = '/auth';
                         setIsMobileMenuOpen(false);
                       }}
                     >
-                      <LogOut className="h-4 w-4" /> Logout
+                      <LogIn className="h-4 w-4" /> Sign In
                     </Button>
-                  </div>
-                ) : (
-                  <Button 
-                    className="w-full gap-2 shadow-md shadow-primary/20" 
-                    onClick={() => {
-                      window.location.href = '/auth';
-                      setIsMobileMenuOpen(false);
-                    }}
-                  >
-                    <LogIn className="h-4 w-4" /> Sign In
-                  </Button>
-                )}
-              </div>
-            </nav>
-          </div>
-        )}
+                  )}
+                </div>
+              </nav>
+            </div>,
+            document.body
+          )}
 
         {/* Mobile Search Bar */}
         <div className="md:hidden pb-4">

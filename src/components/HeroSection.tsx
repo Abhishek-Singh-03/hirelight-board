@@ -31,17 +31,14 @@ export function HeroSection({ searchTerm, onSearchChange, onSearchSubmit, totalJ
 
       <div className="container mx-auto text-center relative">
         <div className="max-w-4xl mx-auto space-y-8">
-          {/* AI Agent Callout Pill */}
-          <div className="flex justify-center px-2">
+          {/* Job Agent Link */}
+          <div className="flex justify-center">
             <a
               href="/agent"
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:scale-105 transition-all shadow-sm max-w-full"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-card/80 text-xs font-medium text-foreground hover:border-primary/50 transition-colors"
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="shrink-0">AI Job Agent</span>
-              <span className="text-[10px] bg-emerald-600 text-white rounded-full px-2 py-0.5 font-bold shrink-0">100% FREE</span>
-              <span className="hidden sm:inline text-muted-foreground font-normal">Automate your search &bull; No key needed &rarr;</span>
-              <span className="sm:hidden text-muted-foreground font-normal text-[11px] truncate">No key needed &rarr;</span>
+              <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
+              <span>Try the free Job Match Agent &rarr;</span>
             </a>
           </div>
 

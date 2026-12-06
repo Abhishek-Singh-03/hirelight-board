@@ -1,5 +1,6 @@
 import { CandidateProfile, AgentSearchPreferences, UserAiConfiguration, EvaluatedJobMatch, AgentStats } from "./types";
 import { API_BASE_URL } from "@/lib/api";
+import { sanitizeResumeText } from "./resumeParser";
 
 const PROFILE_KEY = "gojobwise_agent_profile";
 const PREFS_KEY = "gojobwise_agent_prefs";
@@ -12,7 +13,13 @@ export const AgentStorage = {
   getProfile(token?: string): CandidateProfile | null {
     try {
       const raw = localStorage.getItem(PROFILE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.resumeText === "string") {
+          parsed.resumeText = sanitizeResumeText(parsed.resumeText);
+        }
+        return parsed;
+      }
     } catch (e) {
       console.warn("Failed to read profile from localStorage", e);
     }

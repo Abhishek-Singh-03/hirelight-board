@@ -43,40 +43,32 @@ export function AgentJobCard({ match, isSaved, onSaveToggle, onOpenDetails }: Ag
     .toUpperCase();
 
   return (
-    <Card className="group hover:shadow-md transition-all duration-200 border-border/80 hover:border-indigo-500/50 bg-card rounded-2xl overflow-hidden flex flex-col justify-between">
-      <CardContent className="p-5 space-y-4">
-        {/* Top Header Row with Company Avatar & Match Score */}
-        <div className="flex items-start justify-between gap-3">
+    <Card className="hover:border-primary/40 transition-colors border-border bg-card rounded-xl overflow-hidden flex flex-col justify-between">
+      <CardContent className="p-4 sm:p-5 space-y-3.5">
+        {/* Header Row */}
+        <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-start space-x-3 min-w-0">
-            {/* Avatar Squircle */}
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500/10 to-indigo-600/15 border border-indigo-500/20 flex items-center justify-center font-bold text-xs text-indigo-600 dark:text-indigo-400 shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-muted border border-border flex items-center justify-center font-semibold text-xs text-foreground shrink-0">
               {initials}
             </div>
 
             <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
-                  {job.title}
-                </h3>
-                {evaluation.tier === "AI_BYOK" && (
-                  <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4 text-indigo-600 dark:text-indigo-400 border-indigo-300 dark:border-indigo-800">
-                    <Sparkles className="h-2.5 w-2.5 mr-0.5" /> AI
-                  </Badge>
-                )}
-              </div>
+              <h3 className="font-semibold text-sm sm:text-base text-foreground truncate">
+                {job.title}
+              </h3>
 
-              <div className="flex flex-wrap items-center gap-y-1 gap-x-2.5 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground flex items-center">
-                  <Building2 className="h-3 w-3 mr-1 text-muted-foreground" />
+              <div className="flex flex-wrap items-center gap-y-0.5 gap-x-2.5 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground/90 flex items-center">
+                  <Building2 className="h-3 w-3 mr-1" />
                   {job.company}
                 </span>
                 <span className="flex items-center">
-                  <MapPin className="h-3 w-3 mr-1 text-muted-foreground" />
+                  <MapPin className="h-3 w-3 mr-1" />
                   {job.location || "Remote"}
                 </span>
                 {job.type && (
-                  <span className="flex items-center">
-                    <Briefcase className="h-3 w-3 mr-1 text-muted-foreground" />
+                  <span className="hidden sm:flex items-center">
+                    <Briefcase className="h-3 w-3 mr-1" />
                     {job.type}
                   </span>
                 )}
@@ -84,38 +76,25 @@ export function AgentJobCard({ match, isSaved, onSaveToggle, onOpenDetails }: Ag
             </div>
           </div>
 
-          {/* Match Score Badge */}
-          <div className={`px-2.5 py-1 rounded-full border text-xs font-bold flex items-center space-x-1 shrink-0 ${getScoreBadge(score)}`}>
-            <TrendingUp className="h-3 w-3 mr-1" />
-            <span>{score}% Match</span>
-          </div>
+          <Badge variant="outline" className={`shrink-0 text-xs font-semibold ${getScoreBadge(score)}`}>
+            {score}% match
+          </Badge>
         </div>
 
-        {/* Why this job matches section */}
+        {/* Summary Highlight */}
         {evaluation.whyMatched && evaluation.whyMatched.length > 0 && (
-          <div className="space-y-1.5 bg-muted/25 p-3 rounded-xl border border-border/60 text-xs">
-            <span className="font-semibold text-foreground flex items-center text-[11px]">
-              <Sparkles className="h-3 w-3 mr-1 text-indigo-500" />
-              Match Highlights:
-            </span>
-            <div className="space-y-1 text-muted-foreground">
-              {evaluation.whyMatched.slice(0, 2).map((reason, idx) => (
-                <div key={idx} className="flex items-start space-x-1.5 line-clamp-1">
-                  <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0 mt-0.5" />
-                  <span>{reason}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p className="text-xs text-muted-foreground line-clamp-2">
+            {evaluation.whyMatched[0]}
+          </p>
         )}
 
         {/* Skills Breakdown */}
         <div className="space-y-1.5 text-xs">
           {evaluation.skillsMatched && evaluation.skillsMatched.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-muted-foreground font-medium text-[11px] mr-0.5">Skills you have:</span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-muted-foreground text-[11px] mr-0.5">Matched:</span>
               {evaluation.skillsMatched.slice(0, 4).map((skill) => (
-                <Badge key={skill} variant="secondary" className="text-[11px] px-2 py-0.5 bg-muted/50 border border-border/60 font-normal">
+                <Badge key={skill} variant="secondary" className="text-[11px] px-1.5 py-0 font-normal">
                   {skill}
                 </Badge>
               ))}
@@ -126,10 +105,10 @@ export function AgentJobCard({ match, isSaved, onSaveToggle, onOpenDetails }: Ag
           )}
 
           {evaluation.skillsGap && evaluation.skillsGap.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-muted-foreground font-medium text-[11px] mr-0.5">Skills to improve:</span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-muted-foreground text-[11px] mr-0.5">Missing:</span>
               {evaluation.skillsGap.slice(0, 3).map((gap) => (
-                <Badge key={gap} variant="outline" className="text-[11px] px-2 py-0.5 border-dashed font-normal text-muted-foreground">
+                <Badge key={gap} variant="outline" className="text-[11px] px-1.5 py-0 font-normal text-muted-foreground">
                   {gap}
                 </Badge>
               ))}
@@ -137,10 +116,10 @@ export function AgentJobCard({ match, isSaved, onSaveToggle, onOpenDetails }: Ag
           )}
         </div>
 
-        {/* Card Footer Actions */}
-        <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60">
-          <div className="text-xs text-muted-foreground truncate max-w-[150px]">
-            {job.salary ? <span className="font-semibold text-foreground">{job.salary}</span> : <span>Salary: Disclosed on apply</span>}
+        {/* Footer Actions */}
+        <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border">
+          <div className="text-xs text-muted-foreground truncate max-w-[140px]">
+            {job.salary ? <span className="font-medium text-foreground">{job.salary}</span> : <span>{job.type || "Full-time"}</span>}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -148,18 +127,18 @@ export function AgentJobCard({ match, isSaved, onSaveToggle, onOpenDetails }: Ag
               variant="outline"
               size="sm"
               onClick={() => onSaveToggle(String(job.id))}
-              className={`h-8 px-2.5 text-xs rounded-xl ${isSaved ? "text-indigo-600 border-indigo-300 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30" : ""}`}
+              className="h-8 px-2.5 text-xs"
             >
-              {isSaved ? <BookmarkCheck className="h-3.5 w-3.5 mr-1" /> : <Bookmark className="h-3.5 w-3.5 mr-1" />}
-              {isSaved ? "Saved" : "Save Job"}
+              {isSaved ? <BookmarkCheck className="h-3.5 w-3.5 mr-1 text-primary" /> : <Bookmark className="h-3.5 w-3.5 mr-1" />}
+              {isSaved ? "Saved" : "Save"}
             </Button>
 
             <Button
               size="sm"
               onClick={() => onOpenDetails(match)}
-              className="h-8 px-3 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium shadow-sm"
+              className="h-8 px-3 text-xs"
             >
-              Match Details <ChevronRight className="h-3.5 w-3.5 ml-1" />
+              Details <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
             </Button>
           </div>
         </div>
