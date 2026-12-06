@@ -1,4 +1,4 @@
-import { Search, Menu, X, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare, Sparkles } from "lucide-react";
+import { Search, Menu, X, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare, Sparkles, Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -45,6 +45,7 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
     { name: 'Home', href: '/', icon: Home, show: true },
     { name: 'Find Jobs', href: '/#jobs', icon: Briefcase, show: !isRecruiter },
     { name: 'AI Job Agent', href: '/agent', icon: Sparkles, show: !isRecruiter, isAgent: true },
+    { name: 'CodeVerse', href: '/codeverse', icon: Gamepad2, show: true },
     { name: 'Salaries', href: '/salaries', icon: CircleDollarSign, show: true },
     { name: 'Blog', href: '/blog', icon: BookOpen, show: true },
     { name: 'My Board', href: '/dashboard', icon: LayoutDashboard, show: isAuthenticated && !isRecruiter },

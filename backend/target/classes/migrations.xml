@@ -66,4 +66,8 @@
         <sqlFile path="migrations/V2__password_reset_tokens.sql" relativeToChangelogFile="true" />
     </changeSet>
 
+    <changeSet id="6" author="abhishek">
+        <sqlFile path="migrations/V6__codeverse.sql" relativeToChangelogFile="true" />
+    </changeSet>
+
 </databaseChangeLog>

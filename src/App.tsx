@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,6 +7,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { AnimatePresence } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { CodeVerseProvider } from "@/lib/codeverse/useCodeVerse";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Contact from "./pages/Contact";
@@ -20,10 +22,35 @@ import ResetPassword from "./pages/ResetPassword";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import AgentDashboard from "./pages/AgentDashboard";
+import CodeVerseLanding from "./pages/codeverse/CodeVerseLanding";
+import CodeVerseAuth from "./pages/codeverse/CodeVerseAuth";
+import CodeVerseCharacterCreate from "./pages/codeverse/CodeVerseCharacterCreate";
+import CodeVerseHub from "./pages/codeverse/CodeVerseHub";
+import CodeVerseWorldMap from "./pages/codeverse/CodeVerseWorldMap";
+import CodeVerseProfile from "./pages/codeverse/CodeVerseProfile";
 import { ParticleBackground } from "./components/ParticleBackground";
 import { PageTransition } from "./components/PageTransition";
 
+const CodeVersePlay = lazy(() => import("./pages/codeverse/CodeVersePlay"));
+const CodeVerseOutputOracle = lazy(() => import("./pages/codeverse/CodeVerseOutputOracle"));
+const CodeVerseDebugMachine = lazy(() => import("./pages/codeverse/CodeVerseDebugMachine"));
+const CodeVerseCodeBuilder = lazy(() => import("./pages/codeverse/CodeVerseCodeBuilder"));
+const CodeVerseMissingCode = lazy(() => import("./pages/codeverse/CodeVerseMissingCode"));
+const CodeVerseLogicMaze = lazy(() => import("./pages/codeverse/CodeVerseLogicMaze"));
+const CodeVerseSqlPlay = lazy(() => import("./pages/codeverse/CodeVerseSqlPlay"));
+const CodeVerseSqlCity = lazy(() => import("./pages/codeverse/CodeVerseSqlCity"));
+
 const queryClient = new QueryClient();
+
+function CodeVerseLoader() {
+  return (
+    <div className="codeverse-root flex min-h-screen items-center justify-center p-6">
+      <div className="cv-parchment-panel px-6 py-4 text-sm font-extrabold text-[#123524]">
+        Entering Python Forest...
+      </div>
+    </div>
+  );
+}
 
 // Protected route - redirects to login if not authenticated
 function ProtectedRoute({ children, recruiterOnly = false }: { children: React.ReactNode; recruiterOnly?: boolean }) {
@@ -67,6 +94,56 @@ function AppRoutes() {
           <ProtectedRoute recruiterOnly><PageTransition><Talent /></PageTransition></ProtectedRoute>
         } />
 
+        {/* CodeVerse Interactive RPG (Open-Access Guest + Optional Account Sync) */}
+        <Route path="/codeverse" element={<CodeVerseLanding />} />
+        <Route path="/codeverse/auth" element={<CodeVerseAuth />} />
+        <Route path="/codeverse/create-character" element={<CodeVerseCharacterCreate />} />
+        <Route path="/codeverse/hub" element={<CodeVerseHub />} />
+        <Route path="/codeverse/map" element={<CodeVerseWorldMap />} />
+        <Route path="/codeverse/play" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVersePlay /></Suspense>
+        } />
+        <Route path="/codeverse/oracle" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseOutputOracle /></Suspense>
+        } />
+        <Route path="/codeverse/oracle/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseOutputOracle /></Suspense>
+        } />
+        <Route path="/codeverse/debug" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseDebugMachine /></Suspense>
+        } />
+        <Route path="/codeverse/debug/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseDebugMachine /></Suspense>
+        } />
+        <Route path="/codeverse/builder" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseCodeBuilder /></Suspense>
+        } />
+        <Route path="/codeverse/builder/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseCodeBuilder /></Suspense>
+        } />
+        <Route path="/codeverse/scrolls" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseMissingCode /></Suspense>
+        } />
+        <Route path="/codeverse/scrolls/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseMissingCode /></Suspense>
+        } />
+        <Route path="/codeverse/maze" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseLogicMaze /></Suspense>
+        } />
+        <Route path="/codeverse/maze/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseLogicMaze /></Suspense>
+        } />
+        <Route path="/codeverse/sql-play" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseSqlPlay /></Suspense>
+        } />
+        <Route path="/codeverse/sql" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseSqlCity /></Suspense>
+        } />
+        <Route path="/codeverse/sql/:levelId" element={
+          <Suspense fallback={<CodeVerseLoader />}><CodeVerseSqlCity /></Suspense>
+        } />
+        <Route path="/codeverse/profile" element={<CodeVerseProfile />} />
+
         <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
       </Routes>
     </AnimatePresence>
@@ -78,12 +155,14 @@ const App = () => (
     <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" enableSystem={false} disableTransitionOnChange={true}>
       <TooltipProvider>
         <AuthProvider>
-          <ParticleBackground />
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <CodeVerseProvider>
+            <ParticleBackground />
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </CodeVerseProvider>
         </AuthProvider>
       </TooltipProvider>
     </ThemeProvider>

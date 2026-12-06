@@ -1,0 +1,115 @@
+/* Scoped CodeVerse 2D Cartoon Adventure RPG Design System */
+.codeverse-root {
+  --cv-forest: #1f5e3b;
+  --cv-forest-deep: #123524;
+  --cv-forest-mid: #2c7a4b;
+  --cv-leaf: #4fa85a;
+  --cv-cream: #fbf5e6;
+  --cv-parchment: #f3e8cf;
+  --cv-parchment-dark: #e2d1ab;
+  --cv-wood: #5c3a21;
+  --cv-wood-light: #8b5a36;
+  --cv-gold: #eab308;
+  --cv-gold-deep: #b47b05;
+  --cv-sky: #38bdf8;
+  --cv-coral: #f97316;
+  --cv-ink: #1b2e22;
+  --cv-muted: #5f6f64;
+
+  background-color: var(--cv-cream);
+  background-image: radial-gradient(circle at 18% 12%, rgba(79, 168, 90, 0.12) 0%, transparent 45%),
+    radial-gradient(circle at 85% 88%, rgba(234, 179, 8, 0.1) 0%, transparent 40%);
+  color: var(--cv-ink);
+  font-family: "Trebuchet MS", "Nunito", "Segoe UI", system-ui, sans-serif;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+.codeverse-root .select-none {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.codeverse-root * {
+  border-color: #cbb890;
+}
+
+.cv-parchment-panel {
+  background-color: #fbf5e6;
+  border: 2.5px solid #2b4d37;
+  border-radius: 14px;
+  box-shadow: 0 5px 0 #1b3826, 0 10px 20px rgba(18, 53, 36, 0.14);
+}
+
+.cv-wood-panel {
+  background-color: #163d29;
+  color: #fbf5e6;
+  border: 2.5px solid #0e281a;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #0b2015;
+}
+
+.cv-btn-primary {
+  background-color: #e69d14;
+  color: #1a281d;
+  border: 2px solid #754806;
+  border-radius: 10px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #754806;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+.cv-btn-primary:hover:not(:disabled) {
+  background-color: #f3ae25;
+}
+.cv-btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #754806;
+}
+.cv-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cv-btn-forest {
+  background-color: #1f5e3b;
+  color: #fbf5e6;
+  border: 2px solid #0e2f1d;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 #0e2f1d;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+.cv-btn-forest:hover:not(:disabled) {
+  background-color: #277348;
+}
+.cv-btn-forest:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0e2f1d;
+}
+
+.cv-btn-secondary {
+  background-color: #f3e8cf;
+  color: #1b2e22;
+  border: 2px solid #8c754d;
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 #8c754d;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.cv-btn-secondary:hover:not(:disabled) {
+  background-color: #ebdcb9;
+}
+.cv-btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8c754d;
+}
+
+.cv-code-scroll {
+  background-color: #1a2a22;
+  color: #f4efe0;
+  border: 2px solid #0f1b15;
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
