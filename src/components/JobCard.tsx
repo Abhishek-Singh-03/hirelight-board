@@ -3,7 +3,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Building2, ExternalLink, Share2, Twitter, Facebook, Linkedin, Link, FileText, LogIn } from "lucide-react";
+import { Calendar, MapPin, Building2, ExternalLink, FileText, LogIn, Bookmark, Lock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { motion, useAnimation, useMotionValue, useTransform } from "framer-motion";
 import { useState } from "react";
@@ -40,146 +40,103 @@ interface JobCardProps {
   isLocked?: boolean;
   hideTrackButton?: boolean;
   disableSwipe?: boolean;
+  isSelected?: boolean;
+  compact?: boolean;
 }
 
-export function JobCard({ job, onClick, matchScore, onSwipeLeft, onSwipeRight, isLocked, hideTrackButton, disableSwipe }: JobCardProps) {
+export function JobCard({
+  job,
+  onClick,
+  matchScore,
+  onSwipeLeft,
+  onSwipeRight,
+  isLocked,
+  hideTrackButton,
+  disableSwipe,
+  isSelected,
+  compact,
+}: JobCardProps) {
   const controls = useAnimation();
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-250, 0, 250], [-6, 0, 6]); // tilt left and right
-  const applyOpacity = useTransform(x, [-120, -40], [1, 0]); // hint appears when dragging left
-  const saveOpacity = useTransform(x, [40, 120], [0, 1]); // hint appears when dragging right
+  const rotate = useTransform(x, [-250, 0, 250], [-4, 0, 4]);
+  const applyOpacity = useTransform(x, [-120, -40], [1, 0]);
+  const saveOpacity = useTransform(x, [40, 120], [0, 1]);
   const [isDragging, setIsDragging] = useState(false);
-  const [showShareMenu, setShowShareMenu] = useState(false);
   const { toast } = useToast();
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [showAuthDialog, setShowAuthDialog] = useState(false);
 
-  // Decode HTML entities from synced job descriptions (e.g. &lt; &#39; &amp;)
   const decodeHtml = (text: string): string => {
-    if (!text) return '';
+    if (!text) return "";
     return text
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
       .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-      .replace(/&nbsp;/g, ' ').replace(/&#\d+;/g, '')
-      .replace(/<[^>]*>/g, '') // strip any remaining HTML tags
-      .replace(/[#_*~`]/g, '') // strip markdown symbols (# * _ ~ `)
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // replace markdown links with just the text
-      .replace(/\s+/g, ' ').trim();
+      .replace(/&nbsp;/g, " ").replace(/&#\d+;/g, "")
+      .replace(/<[^>]*>/g, "")
+      .replace(/[#_*~`]/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
   };
 
   const handleCardClick = () => {
     if (!isDragging && !isLocked) {
-      navigate(`/jobs/${job.id}`, { state: { job } });
+      if (onClick) onClick();
+      else navigate(`/jobs/${job.id}`, { state: { job } });
     }
   };
 
   const handleApplyClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    window.open(job.applyLink, "_blank");
+    window.open(job.applyLink, "_blank", "noopener,noreferrer");
   };
 
   const generateCoverLetter = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const text = `Dear Hiring Manager at ${job.company},
-
-I am writing to express my strong interest in the ${job.title} position. 
-Given my background and passion for your industry, I am confident in my ability to contribute effectively to your team.
-
-I have reviewed the requirements, including:
-"${job.description ? job.description.substring(0, 150).trim() + "..." : "Your core technical requirements."}"
-
-I would welcome the opportunity to discuss how my skills align with your needs in an interview. 
-
-Thank you for your time and consideration.
-
-Best regards,
-[Your Name Here]`;
-
+    const text = `Dear Hiring Manager at ${job.company},\n\nI am writing to express my strong interest in the ${job.title} position.\nGiven my background and experience, I am confident in my ability to contribute effectively to your team.\n\nKey highlights from the role:\n"${job.description ? decodeHtml(job.description).substring(0, 150).trim() + "..." : "Core engineering requirements."}"\n\nI would welcome the opportunity to discuss how my skills align with your needs.\n\nBest regards,\n[Your Name]`;
     const blob = new Blob([text], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Cover_Letter_${job.company.replace(/[^a-zA-Z0-9]/g, '_')}.txt`;
+    a.download = `Cover_Letter_${(job.company || "Company").replace(/[^a-zA-Z0-9]/g, "_")}.txt`;
     a.click();
     URL.revokeObjectURL(url);
-
-    toast({ title: "Cover Letter Created!", description: "Cover letter downloaded as a text file." });
-  };
-
-  const handleShareClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setShowShareMenu(!showShareMenu);
-  };
-
-  const handleCopyLink = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(job.applyLink);
-      toast({
-        title: "Link copied!",
-        description: "Job link has been copied to clipboard.",
-      });
-      setShowShareMenu(false);
-    } catch (err) {
-      toast({
-        title: "Copy failed",
-        description: "Please try again.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleSocialShare = (platform: string) => (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const text = `Check out this job: ${job.title} at ${job.company}`;
-    const url = job.applyLink;
-    
-    let shareUrl = '';
-    switch (platform) {
-      case 'twitter':
-        shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-        break;
-      case 'facebook':
-        shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
-        break;
-      case 'linkedin':
-        shareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
-        break;
-    }
-    
-    if (shareUrl) {
-      window.open(shareUrl, '_blank', 'width=600,height=400');
-      setShowShareMenu(false);
-    }
+    toast({ title: "Cover Letter Ready", description: `Downloaded tailored draft for ${job.company}.` });
   };
 
   const formatPostedDate = (dateString: string) => {
     try {
-      const date = new Date(dateString);
-      return formatDistanceToNow(date, { addSuffix: true });
+      return formatDistanceToNow(new Date(dateString), { addSuffix: true });
     } catch {
-      return "Recently posted";
+      return "Recently";
     }
   };
 
-  const getCategoryColor = (category?: string) => {
+  const getCategoryStyle = (category?: string) => {
     switch (category?.toLowerCase()) {
       case "remote":
-        return "bg-success text-success-foreground";
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
       case "fresher":
-        return "bg-primary text-primary-foreground";
+        return "bg-indigo-50 text-indigo-700 border-indigo-200";
       case "government":
-        return "bg-warning text-warning-foreground";
+        return "bg-amber-50 text-amber-700 border-amber-200";
       default:
-        return "bg-muted text-muted-foreground";
+        return "bg-slate-100 text-slate-700 border-slate-200";
     }
   };
+
+  const initials = (job.company || "C")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <motion.div
       drag={disableSwipe ? false : "x"}
-      dragConstraints={{ left: -250, right: 250 }} 
+      dragConstraints={{ left: -250, right: 250 }}
       dragElastic={0.12}
       style={{ x, rotate }}
       onDragStart={() => setIsDragging(true)}
@@ -188,16 +145,11 @@ Best regards,
         setIsDragging(false);
         const offsetX = info.offset.x;
         const velocityX = info.velocity.x;
-        const offsetThreshold = 120;
-        const velocityThreshold = 500;
-
-        // LEFT swipe → skip / pass
-        const isLeftSwipe = offsetX < -offsetThreshold || velocityX < -velocityThreshold;
-        // RIGHT swipe → save
-        const isRightSwipe = offsetX > offsetThreshold || velocityX > velocityThreshold;
+        const isLeftSwipe = offsetX < -120 || velocityX < -500;
+        const isRightSwipe = offsetX > 120 || velocityX > 500;
 
         if (isLeftSwipe && onSwipeLeft) {
-          controls.start({ x: -1000, opacity: 0, transition: { duration: 0.35 } }).then(() => {
+          controls.start({ x: -800, opacity: 0, transition: { duration: 0.25 } }).then(() => {
             onSwipeLeft();
             controls.set({ x: 0, opacity: 1 });
           });
@@ -207,269 +159,212 @@ Best regards,
             setShowAuthDialog(true);
             return;
           }
-          controls.start({ x: 1000, opacity: 0, transition: { duration: 0.35 } }).then(() => {
+          controls.start({ x: 800, opacity: 0, transition: { duration: 0.25 } }).then(() => {
             onSwipeRight();
             controls.set({ x: 0, opacity: 1 });
           });
-        }
-        else if (isLeftSwipe && !onSwipeLeft) {
-          // original generic behavior
-          controls
-            .start({ x: -1000, opacity: 0, transition: { duration: 0.35 } })
-            .then(() => {
-              window.open(job.applyLink, "_blank");
-              controls.set({ x: 0, opacity: 1 }); // reset for reuse
-            });
+        } else if (isLeftSwipe && !onSwipeLeft) {
+          controls.start({ x: -800, opacity: 0, transition: { duration: 0.25 } }).then(() => {
+            window.open(job.applyLink, "_blank", "noopener,noreferrer");
+            controls.set({ x: 0, opacity: 1 });
+          });
         } else {
-          // Snap back
           controls.start({ x: 0, transition: { type: "spring", stiffness: 350, damping: 30 } });
         }
       }}
       animate={controls}
-      className={`w-full ${disableSwipe ? '' : 'cursor-grab active:cursor-grabbing'}`}
+      className={`w-full ${disableSwipe ? "" : "cursor-grab active:cursor-grabbing"}`}
     >
       <Card
-        className={`group relative overflow-hidden glass glass-hover transition-all duration-500 rounded-2xl ${isLocked ? 'blur-[4px] grayscale select-none opacity-80 pointer-events-none' : 'cursor-pointer'}`}
         onClick={handleCardClick}
+        className={`relative overflow-hidden rounded-xl border transition-all duration-150 bg-white ${
+          isSelected
+            ? "border-indigo-500 ring-1 ring-indigo-500/30 shadow-sm"
+            : "border-slate-200 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        } ${isLocked ? "opacity-60 select-none pointer-events-none" : "cursor-pointer"}`}
       >
         {isLocked && (
-          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-background/20 backdrop-blur-[2px]">
-            <div className="text-4xl mb-2">🔒</div>
-            <div className="font-bold text-destructive px-3 py-1 bg-destructive/10 rounded-lg">Below Minimum Worth</div>
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/75 backdrop-blur-[2px]">
+            <Lock className="h-6 w-6 text-slate-500 mb-1.5" />
+            <span className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-md">
+              Below Minimum Salary Threshold
+            </span>
           </div>
         )}
 
-        {/* Neon Glow background decoration */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/20 rounded-full blur-[80px] pointer-events-none group-hover:bg-primary/40 transition-all duration-500" />
-        
-        <CardContent className="p-6 relative z-10 w-full h-full">
-          {/* hint when dragging left */}
+        <CardContent className={`${compact ? "p-4" : "p-5"} relative z-10`}>
           {!disableSwipe && (
             <>
               <motion.span
                 style={{ opacity: applyOpacity }}
-                className="absolute right-4 top-4 text-xs font-semibold px-2 py-1 rounded-md bg-destructive/10 text-destructive border border-destructive/20 pointer-events-none z-20"
+                className="absolute right-4 top-4 text-xs font-semibold px-2.5 py-1 rounded-md bg-red-50 text-red-700 border border-red-200 pointer-events-none z-20"
               >
-                ← Pass
+                Skip &larr;
               </motion.span>
               <motion.span
                 style={{ opacity: saveOpacity }}
-                className="absolute left-4 top-4 text-xs font-semibold px-2 py-1 rounded-md bg-success/10 text-success border border-success/20 pointer-events-none z-20"
+                className="absolute left-4 top-4 text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 pointer-events-none z-20"
               >
-                Save →
+                Save &rarr;
               </motion.span>
             </>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {/* Header */}
-            <div className="flex items-start justify-between">
-              <div className="space-y-1 flex-1">
-                <h3 className="font-semibold text-lg group-hover:text-primary transition-colors line-clamp-2">
-                  {job.title}
-                </h3>
-                <div className="flex items-center space-x-2 text-muted-foreground">
-                  <Building2 className="h-4 w-4" />
-                  <span className="text-sm font-medium">{job.company}</span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-semibold text-slate-700 shrink-0">
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-sm sm:text-base text-slate-900 leading-snug line-clamp-2">
+                    {job.title}
+                  </h3>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                    <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <span className="font-medium text-slate-700 truncate">{job.company}</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-2">
-                {job.category && <Badge className={getCategoryColor(job.category)}>{job.category}</Badge>}
+
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
                 {matchScore !== undefined && (
-                  <Badge variant={matchScore > 75 ? "default" : "secondary"} className={matchScore > 75 ? "bg-primary text-primary-foreground animate-pulse" : ""}>
-                    {matchScore}% Match
+                  <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-[11px] tabular-nums">
+                    {matchScore}% match
+                  </Badge>
+                )}
+                {job.category && (
+                  <Badge variant="outline" className={`${getCategoryStyle(job.category)} text-[11px] capitalize font-medium`}>
+                    {job.category}
                   </Badge>
                 )}
               </div>
             </div>
 
-            {/* Location and Date */}
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <div className="flex items-center space-x-1">
-                <MapPin className="h-4 w-4" />
-                <span>{job.location}</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <Calendar className="h-4 w-4" />
-                <span>{formatPostedDate(job.postedOn)}</span>
-              </div>
-            </div>
-
-            {/* Salary and Type */}
-            {(job.salary || job.type) && (
-              <div className="flex items-center space-x-3">
-                {job.salary && (
-                  <Badge variant="outline" className="text-xs">
-                    {job.salary}
-                  </Badge>
-                )}
-                {job.type && (
-                  <Badge variant="outline" className="text-xs">
-                    {job.type}
-                  </Badge>
-                )}
-              </div>
-            )}
-            <div className="flex items-center space-x-2">
-              {job.category && (
-                <Badge className={getCategoryColor(job.category)}>
-                  {job.category}
-                </Badge>
+            {/* Metadata row */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                {job.location}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                {formatPostedDate(job.postedOn)}
+              </span>
+              {job.salary && (
+                <span className="font-mono font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded text-[11px]">
+                  {job.salary}
+                </span>
               )}
-              {/* <div className="relative">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 hover:bg-primary/10"
-                  onClick={handleShareClick}
-                >
-                  <Share2 className="h-4 w-4" />
-                </Button>
-                
-                {showShareMenu && (
-                  <div className="absolute right-0 top-full mt-2 bg-background border border-border rounded-lg shadow-lg z-10 p-2 min-w-[150px]">
-                    <div className="space-y-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full justify-start h-8"
-                        onClick={handleSocialShare('twitter')}
-                      >
-                        <Twitter className="h-4 w-4 mr-2" />
-                        Twitter
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full justify-start h-8"
-                        onClick={handleSocialShare('linkedin')}
-                      >
-                        <Linkedin className="h-4 w-4 mr-2" />
-                        LinkedIn
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full justify-start h-8"
-                        onClick={handleSocialShare('facebook')}
-                      >
-                        <Facebook className="h-4 w-4 mr-2" />
-                        Facebook
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full justify-start h-8"
-                        onClick={handleCopyLink}
-                      >
-                        <Link className="h-4 w-4 mr-2" />
-                        Copy Link
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div> */}
+              {job.type && (
+                <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
+                  {job.type}
+                </span>
+              )}
             </div>
-          </div>
 
-            {/* Description Preview */}
-            {job.description && (
-              <p className="text-sm text-muted-foreground line-clamp-2 break-words overflow-hidden">
+            {/* Excerpt */}
+            {!compact && job.description && (
+              <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
                 {decodeHtml(job.description)}
               </p>
             )}
 
-            {/* Actions: Apply and Save */}
-            <div className="pt-4 flex gap-3">
+            {/* Action row */}
+            <div className="pt-1 flex items-center gap-2">
               <Button
+                size="sm"
                 onClick={handleApplyClick}
-                className="flex-1 bg-primary/90 hover:bg-primary text-primary-foreground transition-all shadow-[0_0_15px_-3px_var(--primary)] hover:shadow-[0_0_20px_0px_var(--primary)]"
+                className="flex-1 h-8 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium"
               >
-                <ExternalLink className="h-4 w-4 mr-2" />
+                <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
                 Quick Apply
               </Button>
-              
+
               {!hideTrackButton && (
                 <Button
+                  size="sm"
+                  variant="outline"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (!isAuthenticated) {
                       setShowAuthDialog(true);
                       return;
                     }
-                    // Sync to Backend
                     fetch(`${API_BASE_URL}/jobs/${job.id}/stage?status=SAVED`, {
                       method: "POST",
-                      headers: {
-                        "Authorization": `Bearer ${user?.token}`
-                      }
-                    }).then(res => {
-                      if (!res.ok) throw new Error("Failed to save");
-                      
-                      // Fallback Local Storage
-                      const saved = JSON.parse(localStorage.getItem('savedJobs') || '[]');
-                      if(!saved.find((s: Job) => s.id === job.id)) {
-                        saved.push(job);
-                        localStorage.setItem('savedJobs', JSON.stringify(saved));
-                        toast({title: "Job Saved!", description: "Added to your tracker board."});
+                      headers: { Authorization: `Bearer ${user?.token}` },
+                    })
+                      .then((res) => {
+                        if (!res.ok) throw new Error("Failed to save");
+                        const saved = JSON.parse(localStorage.getItem("savedJobs") || "[]");
+                        if (!saved.find((s: Job) => s.id === job.id)) {
+                          saved.push(job);
+                          localStorage.setItem("savedJobs", JSON.stringify(saved));
+                          toast({ title: "Job Saved", description: "Added to your tracker board." });
 
-                        // Hustle Streak Logic
-                        const today = new Date().toDateString();
-                        const streakData = JSON.parse(localStorage.getItem('hustleStreak') || '{"count": 0, "lastDate": ""}');
-                        if (streakData.lastDate !== today) {
-                          const yesterday = new Date(Date.now() - 86400000).toDateString();
-                          const isConsecutive = streakData.lastDate === yesterday;
-                          streakData.count = isConsecutive ? streakData.count + 1 : 1;
-                          streakData.lastDate = today;
-                          localStorage.setItem('hustleStreak', JSON.stringify(streakData));
-                          window.dispatchEvent(new Event('hustle-streak-updated'));
+                          const today = new Date().toDateString();
+                          const streakData = JSON.parse(
+                            localStorage.getItem("hustleStreak") || '{"count": 0, "lastDate": ""}'
+                          );
+                          if (streakData.lastDate !== today) {
+                            const yesterday = new Date(Date.now() - 86400000).toDateString();
+                            streakData.count = streakData.lastDate === yesterday ? streakData.count + 1 : 1;
+                            streakData.lastDate = today;
+                            localStorage.setItem("hustleStreak", JSON.stringify(streakData));
+                            window.dispatchEvent(new Event("hustle-streak-updated"));
+                          }
+                        } else {
+                          toast({ title: "Already Saved", description: "This job is already in your tracker." });
                         }
-                      } else {
-                        toast({title: "Already Saved", description: "This job is already in your tracker."});
-                      }
-                    }).catch(err => {
-                      console.error("Failed to sync save:", err);
-                      toast({title: "Connection Error", description: "Could not save job to server. Please try again.", variant: "destructive"});
-                    });
+                      })
+                      .catch(() => {
+                        toast({
+                          title: "Connection Error",
+                          description: "Could not save job to server. Please try again.",
+                          variant: "destructive",
+                        });
+                      });
                   }}
-                  className="bg-secondary hover:bg-white/10 transition-all border border-white/5"
-                  variant="outline"
+                  className="h-8 px-3 text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
-                  <Badge className="mr-2 bg-white/10 hover:bg-white/20 text-foreground">Save</Badge> 
-                  📌
+                  <Bookmark className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
+                  Save
                 </Button>
               )}
 
               <Button
-                onClick={generateCoverLetter}
-                className="bg-secondary hover:bg-primary/20 text-primary transition-all border border-primary/20"
-                variant="outline"
                 size="icon"
-                title="Generate Cover Letter"
+                variant="outline"
+                onClick={generateCoverLetter}
+                title="Download Cover Letter Draft"
+                className="h-8 w-8 border-slate-200 text-slate-600 hover:bg-slate-50"
               >
-                <FileText className="h-4 w-4" />
+                <FileText className="h-3.5 w-3.5" />
               </Button>
             </div>
+          </div>
         </CardContent>
       </Card>
 
       <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
-        <DialogContent className="sm:max-w-[420px] border border-border/85 shadow-2xl rounded-2xl bg-zinc-950/95 backdrop-blur-xl">
-          <DialogHeader className="space-y-3 pt-4">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center border border-primary/20 shadow-lg shadow-primary/25">
-              <LogIn className="h-6 w-6 text-primary" />
+        <DialogContent className="sm:max-w-[400px] border border-slate-200 bg-white rounded-xl shadow-lg">
+          <DialogHeader className="space-y-2 pt-2">
+            <div className="mx-auto w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+              <LogIn className="h-5 w-5 text-indigo-600" />
             </div>
-            <DialogTitle className="text-xl font-bold text-center bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+            <DialogTitle className="text-lg font-semibold text-center text-slate-900">
               Save Job to Your Board
             </DialogTitle>
-            <DialogDescription className="text-center text-zinc-400 text-sm leading-relaxed px-2">
-              Create a free account or sign in to save jobs, build your tracking board, and sync your applications across mobile and desktop.
+            <DialogDescription className="text-center text-slate-500 text-xs leading-relaxed">
+              Sign in or create a free account to save opportunities, track applications, and sync your pipeline across devices.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-4 pb-4">
+          <DialogFooter className="flex flex-col sm:flex-row gap-2 pt-2">
             <Button
               variant="outline"
-              className="flex-1 rounded-xl h-11 font-semibold border-zinc-800 hover:bg-zinc-900 transition-all"
+              className="flex-1 h-9 text-xs border-slate-200"
               onClick={() => {
                 setShowAuthDialog(false);
                 navigate("/auth?mode=login");
@@ -478,7 +373,7 @@ Best regards,
               Sign In
             </Button>
             <Button
-              className="flex-1 rounded-xl h-11 font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all"
+              className="flex-1 h-9 text-xs bg-slate-900 hover:bg-slate-800 text-white"
               onClick={() => {
                 setShowAuthDialog(false);
                 navigate("/auth?mode=register");

@@ -5,113 +5,132 @@
 
 @layer base {
   :root {
-    /* Base background: Deep dark slate/black */
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
+    /* Core Surface & Ink Tokens (Light SaaS UI) */
+    --background: 210 40% 98%;          /* #F8FAFC soft off-white */
+    --foreground: 222 47% 11%;          /* #0F172A deep midnight navy */
 
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 98%;
+    --card: 0 0% 100%;                  /* #FFFFFF crisp surface */
+    --card-foreground: 222 47% 11%;
 
-    --popover: 240 10% 6%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
 
-    /* Primary: Electric Blue / Neon Indigo */
-    --primary: 252 87% 67%;
+    /* Primary Brand Action: Indigo Highlight */
+    --primary: 243 75% 56%;             /* #4F46E5 refined indigo */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 5% 12%;
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 210 40% 96%;           /* #F1F5F9 subtle neutral surface */
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 240 5% 15%;
-    --muted-foreground: 240 5% 65%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 45%;    /* #64748B crisp neutral grey */
 
-    --accent: 252 87% 67%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 226 100% 96%;             /* #EEF2FF gentle indigo wash */
+    --accent-foreground: 243 75% 48%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 51%;           /* #DC2626 refined red */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 240 5% 15%;
-    --input: 240 5% 15%;
-    --ring: 252 87% 67%;
+    --border: 214 32% 90%;              /* #E2E8F0 subtle hairline border */
+    --input: 214 32% 88%;
+    --ring: 243 75% 56%;
 
-    /* Job Board Specific Colors */
-    --job-card: 240 10% 8%;
-    /* Dark frosted glass */
-    --job-card-hover: 240 10% 12%;
-    --success: 142 76% 36%;
+    --job-card: 0 0% 100%;
+    --job-card-hover: 210 40% 99%;
+    --success: 158 64% 39%;             /* #059669 restrained green */
     --success-foreground: 0 0% 100%;
-    --warning: 45 93% 47%;
+    --warning: 38 92% 45%;              /* #D97706 muted amber */
     --warning-foreground: 0 0% 100%;
 
-    /* Gradients & Animations */
-    --gradient-hero: linear-gradient(135deg, hsl(252, 87%, 67%), hsl(280, 87%, 65%));
-    --gradient-card: linear-gradient(145deg, hsl(240, 10%, 8%), hsl(240, 10%, 10%));
-    --gradient-glow: linear-gradient(135deg, hsl(252, 87%, 67%, 0.5), transparent);
+    /* Sidebar Navigation Tokens */
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 215 25% 27%;
+    --sidebar-primary: 243 75% 56%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 40% 96%;
+    --sidebar-accent-foreground: 222 47% 11%;
+    --sidebar-border: 214 32% 91%;
+    --sidebar-ring: 243 75% 56%;
 
-    --radius: 1rem;
+    --gradient-hero: linear-gradient(135deg, #0F172A, #312E81);
+    --gradient-card: linear-gradient(180deg, #FFFFFF, #F8FAFC);
+    --gradient-glow: linear-gradient(135deg, rgba(79, 70, 229, 0.08), transparent);
+
+    --radius: 0.625rem;
   }
 
-  /* Force dark mode to be the default stunning look */
   .dark {
-    --background: 240 10% 4%;
-    --foreground: 0 0% 98%;
+    /* Refined Linear / Stripe Inspired Obsidian Dark Mode */
+    --background: 222 47% 7%;           /* #0A0E17 obsidian canvas */
+    --foreground: 210 40% 96%;          /* #F1F5F9 crisp light ink */
 
-    --card: 240 10% 6%;
-    --card-foreground: 0 0% 98%;
+    --card: 222 39% 11%;                /* #111827 surface card */
+    --card-foreground: 210 40% 96%;
 
-    --popover: 240 10% 6%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 222 39% 11%;
+    --popover-foreground: 210 40% 96%;
 
-    --primary: 252 87% 67%;
+    --primary: 239 84% 67%;             /* #6366F1 luminous indigo */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 5% 12%;
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 217 33% 16%;           /* #1B2434 neutral dark wash */
+    --secondary-foreground: 210 40% 96%;
 
-    --muted: 240 5% 15%;
-    --muted-foreground: 240 5% 65%;
+    --muted: 217 33% 16%;
+    --muted-foreground: 215 20% 65%;    /* #94A3B8 readable secondary text */
 
-    --accent: 252 87% 67%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 239 45% 20%;              /* deep indigo selection wash */
+    --accent-foreground: 226 100% 85%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 240 5% 15%;
-    --input: 240 5% 15%;
-    --ring: 252 87% 67%;
+    --border: 217 33% 19%;              /* #202A3C subtle dark hairline */
+    --input: 217 33% 21%;
+    --ring: 239 84% 67%;
 
-    --job-card: 240 10% 6%;
-    --job-card-hover: 240 10% 10%;
+    --job-card: 222 39% 11%;
+    --job-card-hover: 222 35% 14%;
+    --success: 158 64% 46%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 52%;
+    --warning-foreground: 0 0% 100%;
+
+    --sidebar-background: 222 42% 9%;
+    --sidebar-foreground: 214 32% 85%;
+    --sidebar-primary: 239 84% 67%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 33% 16%;
+    --sidebar-accent-foreground: 210 40% 96%;
+    --sidebar-border: 217 33% 18%;
+    --sidebar-ring: 239 84% 67%;
   }
 }
 
 @layer base {
   * {
     @apply border-border;
-    user-select: text !important;
+  }
+
+  html {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   body {
-    @apply bg-background text-foreground transition-colors duration-300;
-    /* Add a subtle dark grid background for premium feel */
-    background-image: linear-gradient(to right, #ffffff05 1px, transparent 1px),
-      linear-gradient(to bottom, #ffffff05 1px, transparent 1px);
-    background-size: 50px 50px;
+    @apply bg-background text-foreground;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
-  /* Smooth transitions */
-  *,
-  *::before,
-  *::after {
-    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
-  /* Custom Scrollbar for sleekness */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
@@ -119,22 +138,200 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted-foreground) / 0.3);
-    border-radius: 10px;
+    background: hsl(var(--muted-foreground) / 0.25);
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--primary) / 0.5);
+    background: hsl(var(--muted-foreground) / 0.45);
   }
 }
 
-/* Glassmorphism utilities */
 @layer utilities {
+  .surface-card {
+    @apply bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+  }
+
+  .surface-card-hover {
+    @apply bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)] transition-all duration-150;
+  }
+
   .glass {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10 shadow-2xl;
+    @apply bg-white/95 dark:bg-[#111827]/95 border border-slate-200/90 dark:border-slate-800 shadow-sm;
   }
 
   .glass-hover {
-    @apply hover:bg-white/10 hover:border-white/20 transition-all duration-300 hover:shadow-[0_0_30px_-5px_var(--primary)];
+    @apply hover:bg-white dark:hover:bg-[#162033] hover:border-slate-300 dark:hover:border-slate-700 transition-colors duration-150 shadow-sm;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Comprehensive Dark Theme Surface Mapping (isolated from CodeVerse RPG routes) */
+html.dark body:not(:has(.codeverse-root)) {
+  background-color: #0a0e17;
+  color: #f1f5f9;
+}
+
+html.dark :where(:not(.codeverse-root, .codeverse-root *)) {
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+html.dark :where(.bg-\[\#F8FAFC\]:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #0a0e17 !important;
+}
+
+html.dark :where(.bg-white:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #111827 !important;
+}
+
+html.dark :where(.bg-white\/95:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-white\/90:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-white\/80:not(.codeverse-root, .codeverse-root *)) {
+  background-color: rgba(17, 24, 39, 0.92) !important;
+}
+
+html.dark :where(.bg-slate-50:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-slate-50\/70:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #0f172a !important;
+}
+
+html.dark :where(.bg-slate-100:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-slate-100\/70:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.hover\:bg-slate-100:hover:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.hover\:bg-slate-100\/80:hover:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.hover\:bg-slate-50:hover:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #1e293b !important;
+}
+
+html.dark :where(.border-slate-200:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-slate-200\/90:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-slate-200\/80:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-slate-200\/70:not(.codeverse-root, .codeverse-root *)) {
+  border-color: #1f2937 !important;
+}
+
+html.dark :where(.border-slate-100:not(.codeverse-root, .codeverse-root *)) {
+  border-color: rgba(31, 41, 55, 0.75) !important;
+}
+
+html.dark :where(.border-slate-300:not(.codeverse-root, .codeverse-root *)) {
+  border-color: #334155 !important;
+}
+
+html.dark :where(.text-slate-900:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.text-slate-800:not(.codeverse-root, .codeverse-root *)) {
+  color: #f8fafc !important;
+}
+
+html.dark :where(.text-slate-700:not(.codeverse-root, .codeverse-root *)) {
+  color: #cbd5e1 !important;
+}
+
+html.dark :where(.text-slate-600:not(.codeverse-root, .codeverse-root *)) {
+  color: #94a3b8 !important;
+}
+
+html.dark :where(.text-slate-500:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.text-slate-400:not(.codeverse-root, .codeverse-root *)) {
+  color: #94a3b8 !important;
+}
+
+/* Keep dark-surface primary CTA buttons crisp in Dark Mode */
+html.dark :where(button.bg-slate-900:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(a.bg-slate-900:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+html.dark :where(button.bg-slate-900:hover:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(a.bg-slate-900:hover:not(.codeverse-root, .codeverse-root *)) {
+  background-color: #4338ca !important;
+}
+
+/* Subtle tinted badges & soft indigo/emerald/amber washes in Dark Mode */
+html.dark :where(.bg-indigo-50:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-indigo-50\/60:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.bg-indigo-50\/70:not(.codeverse-root, .codeverse-root *)) {
+  background-color: rgba(79, 70, 229, 0.16) !important;
+}
+
+html.dark :where(.text-indigo-600:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.text-indigo-700:not(.codeverse-root, .codeverse-root *)) {
+  color: #a5b4fc !important;
+}
+
+html.dark :where(.border-indigo-200:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-indigo-200\/80:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-indigo-200\/70:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-indigo-300:not(.codeverse-root, .codeverse-root *)) {
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
+
+html.dark :where(.bg-emerald-50:not(.codeverse-root, .codeverse-root *)) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark :where(.text-emerald-700:not(.codeverse-root, .codeverse-root *)) {
+  color: #6ee7b7 !important;
+}
+
+html.dark :where(.border-emerald-200:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-emerald-300:not(.codeverse-root, .codeverse-root *)) {
+  border-color: rgba(16, 185, 129, 0.32) !important;
+}
+
+html.dark :where(.bg-amber-50:not(.codeverse-root, .codeverse-root *)) {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+html.dark :where(.text-amber-700:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.text-amber-800:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.text-amber-900:not(.codeverse-root, .codeverse-root *)) {
+  color: #fcd34d !important;
+}
+
+html.dark :where(.border-amber-200:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-amber-200\/80:not(.codeverse-root, .codeverse-root *)) {
+  border-color: rgba(245, 158, 11, 0.32) !important;
+}
+
+html.dark :where(.bg-red-50:not(.codeverse-root, .codeverse-root *)) {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+
+html.dark :where(.text-red-700:not(.codeverse-root, .codeverse-root *)) {
+  color: #fca5a5 !important;
+}
+
+html.dark :where(.border-red-200:not(.codeverse-root, .codeverse-root *)),
+html.dark :where(.border-red-300:not(.codeverse-root, .codeverse-root *)) {
+  border-color: rgba(239, 68, 68, 0.32) !important;
+}
+
+/* Preserve readable gradients for CodeVerse Lab highlight button in Dark Mode */
+html.dark :where(.gjw-codeverse-nav) {
+  background: linear-gradient(90deg, rgba(20, 83, 45, 0.45), rgba(217, 119, 6, 0.16)) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  color: #ecfdf5 !important;
+}
+
+/* Recharts & Prose readability in Dark Mode */
+html.dark .recharts-cartesian-grid line {
+  stroke: #1f2937 !important;
+}
+
+html.dark .recharts-text {
+  fill: #94a3b8 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

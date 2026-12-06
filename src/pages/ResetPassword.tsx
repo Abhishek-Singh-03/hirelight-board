@@ -1,43 +1,50 @@
 import { useState, useEffect } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { API_BASE_URL } from "@/lib/api";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { toast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Loader2, CheckCircle2, KeyRound } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Eye, EyeOff, Loader2, CheckCircle2, KeyRound, AlertCircle } from "lucide-react";
 import logo from "@/assets/logo.png";
-
-type Stage = "form" | "success";
+import { API_BASE_URL } from "@/lib/api";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token") || "";
+  const { toast } = useToast();
 
+  const token = searchParams.get("token") || "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [stage, setStage] = useState<Stage>("form");
+  const [stage, setStage] = useState<"form" | "success">("form");
 
   useEffect(() => {
-    document.title = "Reset Password | GoJobWise";
-    return () => { document.title = "GoJobWise — Find Your Next Tech Job"; };
-  }, []);
+    if (!token) {
+      toast({
+        title: "Invalid Link",
+        description: "Missing reset token. Please request a new reset link.",
+        variant: "destructive",
+      });
+    }
+  }, [token, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
-      toast({ title: "Too short", description: "Password must be at least 6 characters.", variant: "destructive" });
+      toast({
+        title: "Too short",
+        description: "Password must be at least 6 characters.",
+        variant: "destructive",
+      });
       return;
     }
     if (password !== confirm) {
-      toast({ title: "Passwords don't match", description: "Please re-enter your password.", variant: "destructive" });
-      return;
-    }
-    if (!token) {
-      toast({ title: "Invalid link", description: "This reset link is missing a token.", variant: "destructive" });
+      toast({
+        title: "Mismatch",
+        description: "Passwords do not match.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -50,121 +57,135 @@ export default function ResetPassword() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Error", description: data.error || "Reset failed.", variant: "destructive" });
-        return;
+        toast({
+          title: "Reset Failed",
+          description: data.error || "Invalid or expired reset link.",
+          variant: "destructive",
+        });
+      } else {
+        setStage("success");
       }
-      setStage("success");
     } catch {
-      toast({ title: "Connection Error", description: "Cannot reach the server.", variant: "destructive" });
+      toast({
+        title: "Error",
+        description: "Could not reach the server.",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute -top-40 -left-40 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-[600px] h-[600px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md space-y-4">
+        <div className="flex justify-center">
+          <Link to="/" className="flex items-center gap-2">
+            <img src={logo} alt="GoJobWise" className="h-7 w-7 object-contain" />
+            <span className="text-base font-bold text-slate-900 tracking-tight">GoJobWise</span>
+          </Link>
+        </div>
 
-      <div className="w-full max-w-md relative z-10">
-        <Card className="border-2 border-primary/20 shadow-[0_0_50px_-10px_hsl(var(--primary)/0.3)] glass">
-          <CardContent className="p-8 space-y-6">
-
-            {/* Logo */}
-            <div className="text-center space-y-3">
-              <div className="flex items-center justify-center">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center border border-primary/20 shadow-lg shadow-primary/20">
-                  {stage === "success"
-                    ? <CheckCircle2 className="h-8 w-8 text-green-400" />
-                    : <KeyRound className="h-7 w-7 text-primary" />
-                  }
-                </div>
-              </div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-                {stage === "success" ? "Password Updated!" : "Set New Password"}
-              </h1>
-              <p className="text-muted-foreground text-sm">
-                {stage === "success"
-                  ? "Your password has been changed. You can now sign in."
-                  : "Enter your new password below."}
-              </p>
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center mx-auto">
+              {stage === "success" ? (
+                <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+              ) : (
+                <KeyRound className="h-6 w-6 text-indigo-600" />
+              )}
             </div>
+            <h1 className="text-xl font-bold text-slate-900">
+              {stage === "success" ? "Password updated" : "Set new password"}
+            </h1>
+            <p className="text-sm text-slate-500">
+              {stage === "success"
+                ? "Your password has been updated. You can now sign in with your new credentials."
+                : "Choose a strong password for your GoJobWise account."}
+            </p>
+          </div>
 
-            {stage === "success" ? (
-              <Button
-                className="w-full h-11 font-bold"
-                onClick={() => navigate("/auth?mode=login")}
-              >
-                Sign In →
-              </Button>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {!token && (
-                  <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-sm text-center">
-                    ⚠️ This reset link is invalid or expired.
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">New Password</label>
-                  <div className="relative">
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Min. 6 characters"
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      required
-                      minLength={6}
-                      className="border-border/60 focus:border-primary/50 rounded-xl pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
+          {stage === "success" ? (
+            <Button
+              className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+              onClick={() => navigate("/auth?mode=login")}
+            >
+              Sign In
+            </Button>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {!token && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>This reset link is invalid or expired.</span>
                 </div>
+              )}
 
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Confirm Password</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">New Password</label>
+                <div className="relative">
                   <Input
-                    type="password"
-                    placeholder="Re-enter your password"
-                    value={confirm}
-                    onChange={e => setConfirm(e.target.value)}
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Min. 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="border-border/60 focus:border-primary/50 rounded-xl"
+                    minLength={6}
+                    className="h-10 bg-slate-50/70 border-slate-200 pr-10"
                   />
-                  {confirm && password !== confirm && (
-                    <p className="text-xs text-destructive">Passwords don't match</p>
-                  )}
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={loading || !token}
-                  className="w-full h-11 font-bold shadow-lg shadow-primary/20"
-                >
-                  {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Updating...</> : "Update Password →"}
-                </Button>
-
-                <p className="text-center text-sm text-muted-foreground">
-                  Remember your password?{" "}
                   <button
                     type="button"
-                    onClick={() => navigate("/auth?mode=login")}
-                    className="text-primary font-semibold hover:underline"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    Sign In
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
-                </p>
-              </form>
-            )}
+                </div>
+              </div>
 
-          </CardContent>
-        </Card>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">Confirm Password</label>
+                <Input
+                  type="password"
+                  placeholder="Re-enter your password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  className="h-10 bg-slate-50/70 border-slate-200"
+                />
+                {confirm && password !== confirm && (
+                  <p className="text-xs text-red-600">Passwords do not match</p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading || !token}
+                className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Updating...
+                  </>
+                ) : (
+                  "Update Password"
+                )}
+              </Button>
+
+              <p className="text-center text-xs text-slate-500">
+                Remember your password?{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate("/auth?mode=login")}
+                  className="text-indigo-600 font-semibold hover:underline"
+                >
+                  Sign In
+                </button>
+              </p>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );

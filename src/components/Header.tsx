@@ -1,10 +1,10 @@
-import { Search, Menu, X, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare, Sparkles, Gamepad2 } from "lucide-react";
+import { Search, Menu, LogIn, LogOut, User, Home, Briefcase, CircleDollarSign, BookOpen, LayoutDashboard, Building2, MessageSquare, Sparkles, Gamepad2, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import logo from "@/assets/logo.png";
 
 interface HeaderProps {
@@ -17,224 +17,130 @@ export function Header({ searchTerm, onSearchChange, onSearchSubmit }: HeaderPro
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [streak, setStreak] = useState(0);
   const { user, logout, isAuthenticated, isRecruiter } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const loadStreak = () => {
-      const data = JSON.parse(localStorage.getItem('hustleStreak') || '{"count": 0, "lastDate": ""}');
-      const today = new Date().toDateString();
-      const yesterday = new Date(Date.now() - 86400000).toDateString();
-      // If last applied wasn't today or yesterday, streak is broken
-      if (data.lastDate && data.lastDate !== today && data.lastDate !== yesterday) {
+      try {
+        const data = JSON.parse(localStorage.getItem("hustleStreak") || '{"count":0,"lastDate":""}');
+        const today = new Date().toDateString();
+        const yesterday = new Date(Date.now() - 86400000).toDateString();
+        if (data.lastDate && data.lastDate !== today && data.lastDate !== yesterday) {
+          setStreak(0);
+        } else {
+          setStreak(data.count || 0);
+        }
+      } catch {
         setStreak(0);
-      } else {
-        setStreak(data.count || 0);
       }
     };
     loadStreak();
-    window.addEventListener('hustle-streak-updated', loadStreak);
-    return () => window.removeEventListener('hustle-streak-updated', loadStreak);
+    window.addEventListener("hustle-streak-updated", loadStreak);
+    return () => window.removeEventListener("hustle-streak-updated", loadStreak);
   }, []);
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      onSearchSubmit();
-    }
-  };
-
   const navItems = [
-    { name: 'Home', href: '/', icon: Home, show: true },
-    { name: 'Find Jobs', href: '/#jobs', icon: Briefcase, show: !isRecruiter },
-    { name: 'AI Job Agent', href: '/agent', icon: Sparkles, show: !isRecruiter, isAgent: true },
-    { name: 'CodeVerse', href: '/codeverse', icon: Gamepad2, show: true },
-    { name: 'Salaries', href: '/salaries', icon: CircleDollarSign, show: true },
-    { name: 'Blog', href: '/blog', icon: BookOpen, show: true },
-    { name: 'My Board', href: '/dashboard', icon: LayoutDashboard, show: isAuthenticated && !isRecruiter },
-    { name: 'Find Talent', href: '/talent', icon: Building2, show: isAuthenticated && isRecruiter },
-    { name: 'Community', href: '/community', icon: MessageSquare, show: true },
-  ].filter(item => item.show);
-
-  const handleNavClick = (href: string) => {
-    if (href === '/#jobs' && window.location.pathname === '/') {
-      const jobsSection = document.getElementById('jobs');
-      if (jobsSection) {
-        jobsSection.scrollIntoView({ behavior: 'smooth' });
-      }
-    } else {
-      window.location.href = href;
-    }
-  };
+    { name: "Home", href: "/", icon: Home, show: true },
+    { name: "Discover", href: "/?view=swipe#jobs", icon: Briefcase, show: !isRecruiter },
+    { name: "AI Agent", href: "/agent", icon: Sparkles, show: !isRecruiter, isAccent: true },
+    { name: "CodeVerse", href: "/codeverse", icon: Gamepad2, show: true },
+    { name: "Salaries", href: "/salaries", icon: CircleDollarSign, show: true },
+    { name: "Blog", href: "/blog", icon: BookOpen, show: true },
+    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, show: isAuthenticated && !isRecruiter },
+    { name: "Talent", href: "/talent", icon: Building2, show: isAuthenticated && isRecruiter },
+    { name: "Community", href: "/community", icon: MessageSquare, show: true },
+  ].filter((item) => item.show);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-lg shadow-primary/5">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center space-x-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/10 to-primary/20 shadow-lg shadow-primary/25 transform hover:scale-105 transition-transform duration-200">
-              <img src={logo} alt="JobWise Logo" className="h-8 w-8 object-contain" />
+    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur border-b border-slate-200">
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="flex h-14 items-center justify-between gap-3">
+          <a href="/" className="flex items-center gap-2 shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-slate-900 flex items-center justify-center">
+              <img src={logo} alt="GoJobWise" className="h-5 w-5 object-contain" />
             </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-primary to-primary/80 bg-clip-text text-transparent">JobWise</span>
-          </div>
+            <span className="text-base font-semibold text-slate-900 tracking-tight">GoJobWise</span>
+          </a>
 
-          {/* Search Bar - Desktop */}
-          <div className="hidden md:flex flex-1 max-w-[140px] lg:max-w-[240px] xl:max-w-md mx-2 xl:mx-8">
+          <div className="hidden md:flex flex-1 max-w-xs mx-2">
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground z-10" />
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
-                placeholder="Search..."
+                placeholder="Search jobs..."
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
-                onKeyPress={handleKeyPress}
-                className="pl-9 border-2 border-border/50 focus:border-primary/50 shadow-md shadow-primary/5 rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-primary/10"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") onSearchSubmit();
+                }}
+                className="h-8 pl-8 text-xs bg-slate-50 border-slate-200"
               />
             </div>
           </div>
 
-          {/* Navigation */}
-          <div className="hidden md:flex items-center space-x-2 xl:space-x-4">
-            <nav className="flex items-center space-x-1 xl:space-x-6">
+          <div className="hidden lg:flex items-center gap-2">
+            <nav className="flex items-center gap-1">
               {navItems.map((item) => (
                 <a
                   key={item.name}
                   href={item.href}
-                  onClick={(e) => {
-                    if (item.href === '/#jobs' && window.location.pathname === '/') {
-                      e.preventDefault();
-                      handleNavClick(item.href);
-                    }
-                  }}
-                  className={`flex items-center gap-1.5 text-xs xl:text-sm font-medium whitespace-nowrap transition-colors duration-200 px-2.5 xl:px-3 py-1.5 rounded-lg ${
-                    item.isAgent
-                      ? "text-primary bg-primary/10 hover:bg-primary/15"
-                      : "text-muted-foreground hover:text-primary hover:bg-primary/5"
+                  className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md transition-colors ${
+                    item.isAccent
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
                 >
-                  <item.icon className="h-4 w-4" />
-                  {item.name}
+                  <item.icon className="h-3.5 w-3.5" />
+                  <span>{item.name}</span>
                 </a>
               ))}
             </nav>
-            
-            {/* Hustle Streak gamification */}
+
             {streak > 0 && (
-              <div className="flex items-center gap-1 bg-orange-500/10 text-orange-500 border border-orange-500/20 px-3 py-1.5 rounded-xl font-bold font-mono shadow-[0_0_10px_-2px_var(--orange-500)] animate-pulse" title="Daily Hustle Streak">
-                🔥 {streak}
+              <div className="flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md text-xs font-medium tabular-nums">
+                <Flame className="h-3.5 w-3.5 text-amber-500" /> {streak}d
               </div>
             )}
 
-            {/* Auth Buttons */}
             {isAuthenticated ? (
-              <div className="flex items-center gap-1 xl:gap-2">
-                <div className="flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs xl:text-sm font-semibold max-w-[100px] xl:max-w-full">
-                  <User className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{user?.name}</span>
-                  <span className="text-[10px] opacity-60 font-normal hidden xl:inline">({user?.role})</span>
-                </div>
-                <Button variant="ghost" size="sm" className="gap-1.5 px-2 xl:px-3 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0" onClick={logout}>
-                  <LogOut className="h-4 w-4" /> <span className="hidden xl:inline">Logout</span>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 text-xs font-medium">
+                  <User className="h-3.5 w-3.5 text-slate-500" />
+                  <span className="truncate max-w-[90px]">{user?.name}</span>
+                </span>
+                <Button variant="ghost" size="sm" onClick={logout} className="h-8 px-2 text-xs text-slate-500 hover:text-red-600">
+                  <LogOut className="h-3.5 w-3.5" />
                 </Button>
               </div>
             ) : (
-              <Button size="sm" className="gap-1.5 shadow-md shadow-primary/20 shrink-0" onClick={() => window.location.href = '/auth'}>
-                <LogIn className="h-4 w-4" /> Sign In
+              <Button size="sm" className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white" onClick={() => navigate("/auth")}>
+                <LogIn className="h-3.5 w-3.5 mr-1.5" /> Sign In
               </Button>
             )}
-
-
           </div>
 
-          {/* Mobile Menu Button */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="md:hidden relative z-50 hover:bg-primary/10 transition-colors duration-200"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            {isMobileMenuOpen ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setIsMobileMenuOpen(true)}>
+            <Menu className="h-5 w-5 text-slate-700" />
           </Button>
         </div>
 
-        {/* Mobile Menu rendered in Portal so header backdrop-blur does not clip fixed drawer */}
-        {isMobileMenuOpen &&
-          createPortal(
-            <div className="md:hidden fixed top-16 left-0 right-0 bottom-0 z-[100] bg-background border-t border-border shadow-2xl overflow-y-auto">
-              <nav className="flex flex-col p-4 space-y-1 pb-20">
-                {navItems.map((item) => (
-                  <a
-                    key={item.name}
-                    href={item.href}
-                    onClick={(e) => {
-                      if (item.href === '/#jobs' && window.location.pathname === '/') {
-                        e.preventDefault();
-                        handleNavClick(item.href);
-                        setIsMobileMenuOpen(false);
-                      } else {
-                        setIsMobileMenuOpen(false);
-                      }
-                    }}
-                    className="flex items-center gap-3 text-sm font-medium text-foreground hover:text-primary transition-colors px-3 py-3 rounded-lg hover:bg-muted"
-                  >
-                    <item.icon className="h-4 w-4 shrink-0 text-primary" />
-                    <span>{item.name}</span>
-                  </a>
-                ))}
-
-                {/* Mobile Auth Buttons */}
-                <div className="border-t border-border pt-4 mt-3">
-                  {isAuthenticated ? (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted text-foreground text-sm font-medium">
-                        <User className="h-4 w-4 shrink-0 text-primary" />
-                        <div className="flex flex-col min-w-0">
-                          <span className="truncate">{user?.name}</span>
-                          <span className="text-[11px] text-muted-foreground">({user?.role})</span>
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        className="w-full justify-start gap-2 text-muted-foreground hover:text-destructive text-sm"
-                        onClick={() => {
-                          logout();
-                          setIsMobileMenuOpen(false);
-                        }}
-                      >
-                        <LogOut className="h-4 w-4" /> Logout
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      className="w-full gap-2"
-                      onClick={() => {
-                        window.location.href = '/auth';
-                        setIsMobileMenuOpen(false);
-                      }}
-                    >
-                      <LogIn className="h-4 w-4" /> Sign In
-                    </Button>
-                  )}
-                </div>
-              </nav>
-            </div>,
-            document.body
-          )}
-
-        {/* Mobile Search Bar */}
-        <div className="md:hidden pb-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground z-10" />
-            <Input
-              placeholder="Search jobs..."
-              value={searchTerm}
-              onChange={(e) => onSearchChange(e.target.value)}
-              onKeyPress={handleKeyPress}
-              className="pl-9 border-2 border-border/50 focus:border-primary/50 shadow-md shadow-primary/5 rounded-xl transition-all duration-200"
-            />
-          </div>
-        </div>
+        <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+          <SheetContent side="left" className="w-[260px] p-4 bg-white">
+            <SheetTitle className="text-sm font-semibold text-slate-900 mb-4">GoJobWise Menu</SheetTitle>
+            <nav className="flex flex-col space-y-1">
+              {navItems.map((item) => (
+                <a
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 px-3 py-2 rounded-lg"
+                >
+                  <item.icon className="h-4 w-4 text-slate-400" />
+                  <span>{item.name}</span>
+                </a>
+              ))}
+            </nav>
+          </SheetContent>
+        </Sheet>
       </div>
     </header>
   );

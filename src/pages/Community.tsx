@@ -1,20 +1,35 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
-import { Header } from "@/components/Header";
+import { AppShell } from "@/components/AppShell";
 import { Footer } from "@/components/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { MessageSquare, ThumbsUp, Calendar, Building2, PenLine, EyeOff, Eye, X, CheckCircle2, AlertCircle, Share2, Copy, User } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
+import {
+  ThumbsUp,
+  MessageSquare,
+  Share2,
+  Building2,
+  Calendar,
+  PenLine,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  Clock,
+  XCircle,
+  User,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "next-themes";
+import MDEditor, { commands } from "@uiw/react-md-editor";
+import ReactMarkdown from "react-markdown";
+import { API_BASE_URL as API } from "@/lib/api";
 import { usePageSEO } from "@/lib/seo";
-import MDEditor, { commands } from '@uiw/react-md-editor';
-import ReactMarkdown from 'react-markdown';
 
-export interface ExperiencePost {
+interface ExperiencePost {
   id: string;
   jobTitle: string;
   company: string;
@@ -22,116 +37,144 @@ export interface ExperiencePost {
   text: string;
   date: string;
   upvotes: number;
-  type: 'offer' | 'interview' | 'rejection';
+  type: "offer" | "interview" | "rejection";
   shareCode?: string;
 }
 
-const API = API_BASE_URL;
+interface ToastState {
+  type: "success" | "error";
+  message: string;
+}
+
+function OutcomeBadge({ type }: { type: ExperiencePost["type"] }) {
+  if (type === "offer") {
+    return (
+      <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium gap-1 shrink-0">
+        <CheckCircle2 className="h-3.5 w-3.5" /> Received Offer
+      </Badge>
+    );
+  }
+  if (type === "rejection") {
+    return (
+      <Badge className="bg-red-50 text-red-700 border border-red-200 text-xs font-medium gap-1 shrink-0">
+        <XCircle className="h-3.5 w-3.5" /> Rejected
+      </Badge>
+    );
+  }
+  return (
+    <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-medium gap-1 shrink-0">
+      <Clock className="h-3.5 w-3.5" /> In Process
+    </Badge>
+  );
+}
 
 export default function Community() {
   usePageSEO({
-    title: "Developer Community | GoJobWise",
-    description: "Real interview experiences, salary offers, and rejection stories from developers. Help others with your honest interview story.",
+    title: "Interview Experiences & Career Stories — GoJobWise Community",
+    description:
+      "Read verified software engineering interview experiences, offer stories, technical round breakdowns, and company reviews shared by Indian developers.",
   });
 
-  const { shareCode } = useParams<{ shareCode: string }>();
+  const { user, token } = useAuth();
+  const { theme } = useTheme();
+  const { shareCode } = useParams<{ shareCode?: string }>();
   const navigate = useNavigate();
 
-  const [searchTerm, setSearchTerm] = useState("");
   const [posts, setPosts] = useState<ExperiencePost[]>([]);
-  const [selectedPost, setSelectedPost] = useState<ExperiencePost | null>(null);
-
-  // ── Share form state ───────────────────────────────────────────────────────
+  const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | "offer" | "interview" | "rejection">("all");
   const [showForm, setShowForm] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<ExperiencePost | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [form, setForm] = useState({
-    jobTitle: "", company: "", type: "offer" as "offer" | "interview" | "rejection", text: ""
-  });
-
-  // Track upvoted posts to prevent multiple upvotes
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [upvotedPosts, setUpvotedPosts] = useState<Set<string>>(() => {
-    const saved = localStorage.getItem("hl_upvoted");
-    return saved ? new Set(JSON.parse(saved)) : new Set();
+    try {
+      const saved = localStorage.getItem("hl_upvoted");
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [form, setForm] = useState({
+    jobTitle: "",
+    company: "",
+    type: "offer" as "offer" | "interview" | "rejection",
+    text: "",
   });
 
-  const { user } = useAuth();
-  const token = user?.token;
-
-  useEffect(() => {
-    fetch(`${API}/community`)
-      .then(res => res.json())
-      .then((data: ExperiencePost[]) => {
-        setPosts(data);
-
-        // Auto-open post if someone clicked a shortcode shared link
-        if (shareCode) {
-          const postToOpen = data.find(p => p.shareCode === shareCode);
-          if (postToOpen) {
-            setSelectedPost(postToOpen);
-          }
-        }
-      })
-      .catch(err => console.error("Failed to load community experiences", err));
-  }, [shareCode]);
-
-  const showToast = (type: 'success' | 'error', message: string) => {
+  const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
   };
+
+  useEffect(() => {
+    fetch(`${API}/community`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setPosts(data);
+          if (shareCode) {
+            const match = data.find(
+              (p: ExperiencePost) => p.shareCode === shareCode || p.id === shareCode
+            );
+            if (match) setSelectedPost(match);
+          }
+        }
+      })
+      .catch((err) => console.error("Failed to fetch community posts", err));
+  }, [shareCode]);
 
   const handleUpvote = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
 
     if (upvotedPosts.has(id)) {
-      showToast('error', "You've already found this helpful!");
+      showToast("error", "You already marked this post helpful.");
       return;
     }
 
-    // Optimistic UI update
-    setPosts(prev => prev.map(p => p.id === id ? { ...p, upvotes: p.upvotes + 1 } : p));
+    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, upvotes: p.upvotes + 1 } : p)));
     if (selectedPost?.id === id) {
-      setSelectedPost(prev => prev ? { ...prev, upvotes: prev.upvotes + 1 } : null);
+      setSelectedPost((prev) => (prev ? { ...prev, upvotes: prev.upvotes + 1 } : null));
     }
 
-    // Save to local storage
     const newUpvoted = new Set(upvotedPosts).add(id);
     setUpvotedPosts(newUpvoted);
     localStorage.setItem("hl_upvoted", JSON.stringify([...newUpvoted]));
 
-    // Send to backend
-    fetch(`${API}/community/${id}/upvote`, { method: "POST" })
-      .catch(err => console.error("Upvote failed", err));
+    fetch(`${API}/community/${id}/upvote`, { method: "POST" }).catch((err) =>
+      console.error("Upvote failed", err)
+    );
   };
 
   const handleShare = (post: ExperiencePost, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
 
-    // Use the short shareCode if available, fallback to id if not
     const code = post.shareCode || post.id;
     const postUrl = `${window.location.origin}/community/${code}`;
     const textToShare = `Read this interview experience for ${post.jobTitle} at ${post.company}:\n\n${postUrl}`;
 
     if (navigator.share) {
-      navigator.share({
-        title: `${post.company} Interview Experience`,
-        text: `${post.jobTitle} at ${post.company}`,
-        url: postUrl,
-      }).catch(console.error);
+      navigator
+        .share({
+          title: `${post.company} Interview Experience`,
+          text: `${post.jobTitle} at ${post.company}`,
+          url: postUrl,
+        })
+        .catch(console.error);
     } else {
       navigator.clipboard.writeText(textToShare);
-      showToast('success', 'Post link copied to clipboard!');
+      showToast("success", "Post link copied to clipboard.");
     }
   };
 
   const handleSubmit = async () => {
     if (!token) {
-      showToast('error', 'Please log in to share your experience.');
+      showToast("error", "Please log in to share your experience.");
       return;
     }
     if (!form.jobTitle.trim() || !form.company.trim() || !form.text.trim()) {
-      showToast('error', 'Please fill in all fields before submitting.');
+      showToast("error", "Please fill in all fields before submitting.");
       return;
     }
     setSubmitting(true);
@@ -140,355 +183,451 @@ export default function Community() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ ...form, anonymous: isAnonymous })
+        body: JSON.stringify({ ...form, anonymous: isAnonymous }),
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast('error', data.error || 'Something went wrong.');
+        showToast("error", data.error || "Something went wrong.");
       } else {
-        showToast('success', 'Your experience was posted! Thank you for helping the community. 🎉');
+        showToast("success", "Your experience was posted to the community.");
         setForm({ jobTitle: "", company: "", type: "offer", text: "" });
         setIsAnonymous(false);
         setShowForm(false);
-        // Refresh posts
-        fetch(`${API}/community`).then(r => r.json()).then(setPosts);
+        fetch(`${API}/community`)
+          .then((r) => r.json())
+          .then((next) => {
+            if (Array.isArray(next)) setPosts(next);
+          });
       }
     } catch {
-      showToast('error', 'Could not connect. Please try again.');
+      showToast("error", "Could not connect. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filtered = posts.filter(p =>
-    p.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.jobTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.text.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const q = searchTerm.toLowerCase();
+    return posts.filter((p) => {
+      const matchesType = typeFilter === "all" || p.type === typeFilter;
+      const matchesQuery =
+        !q ||
+        p.company.toLowerCase().includes(q) ||
+        p.jobTitle.toLowerCase().includes(q) ||
+        p.text.toLowerCase().includes(q);
+      return matchesType && matchesQuery;
+    });
+  }, [posts, searchTerm, typeFilter]);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col font-sans overflow-x-hidden w-full relative">
-      {/* Animated Glowing Orbs Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-600/20 rounded-full blur-[120px] mix-blend-screen animate-pulse duration-10000" />
-        <div className="absolute bottom-[-10%] left-[-5%] w-[35%] h-[35%] bg-emerald-500/10 rounded-full blur-[100px] mix-blend-screen animate-pulse" style={{ animationDuration: '7s' }} />
-      </div>
-
-      <div className="relative z-10 w-full">
-        <Header searchTerm={searchTerm} onSearchChange={setSearchTerm} onSearchSubmit={() => { }} />
-      </div>
-
-      {/* Toast notification */}
+    <AppShell
+      title="Community"
+      subtitle="Real interview rounds, timelines, and debriefs shared by verified candidates"
+      searchTerm={searchTerm}
+      onSearchChange={setSearchTerm}
+      headerActions={
+        <Button
+          size="sm"
+          id="share-experience-btn"
+          className="h-9 bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+          onClick={() => setShowForm((v) => !v)}
+        >
+          {showForm ? <X className="h-4 w-4" /> : <PenLine className="h-4 w-4" />}
+          {showForm ? "Cancel" : "Share Experience"}
+        </Button>
+      }
+    >
+      {/* Inline Notification Banner */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-[100] flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl border animate-fade-in
-          ${toast.type === 'success'
-            ? 'bg-green-500/20 border-green-500/40 text-green-400'
-            : 'bg-destructive/20 border-destructive/40 text-destructive'
-          }`}>
-          {toast.type === 'success'
-            ? <CheckCircle2 className="h-5 w-5 shrink-0" />
-            : <AlertCircle className="h-5 w-5 shrink-0" />}
+        <div
+          className={`fixed top-16 right-4 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border bg-white ${
+            toast.type === "success"
+              ? "border-emerald-200 text-emerald-800"
+              : "border-red-200 text-red-700"
+          }`}
+        >
+          {toast.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
+          )}
           <p className="text-sm font-medium">{toast.message}</p>
         </div>
       )}
 
-      <main className="container mx-auto px-4 py-8 md:py-12 flex-1 w-full max-w-6xl min-w-0 relative z-10">
-        <div className="text-center mb-10 md:mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-sm font-semibold mb-2">
-            <MessageSquare className="h-4 w-4" />
-            Community Insights
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Filter & Search Bar */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by company, role, or interview topic..."
+              className="pl-10 h-10 bg-slate-50 border-slate-200 text-sm"
+            />
           </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold bg-gradient-to-r from-primary to-primary/80 bg-clip-text text-transparent">
-            Developer Community
-          </h1>
-          <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Real interview timelines, salary numbers, and experiences from developers who got the offer. No fluff, just facts.
-          </p>
-          <Button
-            className="mt-4 gap-2 rounded-2xl px-6"
-            onClick={() => setShowForm(v => !v)}
-            id="share-experience-btn"
-          >
-            <PenLine className="h-4 w-4" />
-            {showForm ? 'Cancel' : 'Share Your Experience'}
-          </Button>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {([
+              { id: "all", label: "All Stories" },
+              { id: "offer", label: "Offers" },
+              { id: "interview", label: "In Process" },
+              { id: "rejection", label: "Rejected" },
+            ] as const).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTypeFilter(item.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  typeFilter === item.id
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="max-w-4xl mx-auto space-y-6">
+        {/* Share Experience Form */}
+        {showForm && (
+          <div className="bg-white border border-indigo-200 rounded-xl p-6 shadow-sm space-y-5">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                  <PenLine className="h-4 w-4 text-indigo-600" /> Share Your Interview Experience
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Document round structure, questions asked, and timeline to help peers prepare.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowForm(false)}
+                className="text-slate-500"
+              >
+                Close
+              </Button>
+            </div>
 
-          {/* ── Share Form ───────────────────────────────────────────────── */}
-          {showForm && (
-            <Card className="mb-10 border border-white/10 bg-white/[0.02] backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-violet-500 via-primary to-emerald-500" />
-              <CardHeader className="pb-4">
-                <CardTitle className="text-2xl font-bold flex items-center gap-2">
-                  <PenLine className="h-5 w-5 text-primary" /> Share Your Interview Experience
-                </CardTitle>
-                <p className="text-sm text-zinc-400">Help other developers — share your real story.</p>
-              </CardHeader>
-              <CardContent className="space-y-6 pt-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Job Title</label>
-                    <Input
-                      id="exp-job-title"
-                      placeholder="e.g. SDE 2, Backend Engineer"
-                      value={form.jobTitle}
-                      onChange={e => setForm(f => ({ ...f, jobTitle: e.target.value }))}
-                      className="h-12 bg-white/[0.03] border-white/10 hover:border-white/20 focus:bg-white/[0.05] focus:border-primary/50 transition-all rounded-xl"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Company</label>
-                    <Input
-                      id="exp-company"
-                      placeholder="e.g. Groww, Razorpay"
-                      value={form.company}
-                      onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
-                      className="h-12 bg-white/[0.03] border-white/10 hover:border-white/20 focus:bg-white/[0.05] focus:border-primary/50 transition-all rounded-xl"
-                    />
-                  </div>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">Job Title *</label>
+                <Input
+                  id="exp-job-title"
+                  placeholder="e.g. SDE 2, Backend Engineer"
+                  value={form.jobTitle}
+                  onChange={(e) => setForm((f) => ({ ...f, jobTitle: e.target.value }))}
+                  className="h-10 bg-slate-50/70 border-slate-200"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">Company *</label>
+                <Input
+                  id="exp-company"
+                  placeholder="e.g. Groww, Razorpay"
+                  value={form.company}
+                  onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))}
+                  className="h-10 bg-slate-50/70 border-slate-200"
+                />
+              </div>
+            </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">Outcome</label>
-                  <div className="flex gap-2 flex-wrap">
-                    {(['offer', 'interview', 'rejection'] as const).map(t => (
-                      <button
-                        key={t}
-                        id={`exp-type-${t}`}
-                        onClick={() => setForm(f => ({ ...f, type: t }))}
-                        className={`px-5 py-2.5 rounded-xl text-sm font-semibold border transition-all ${form.type === t
-                            ? t === 'offer'
-                              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 shadow-[0_0_15px_-3px_rgba(16,185,129,0.3)]'
-                              : t === 'rejection'
-                                ? 'bg-red-500/20 text-red-400 border-red-500/50 shadow-[0_0_15px_-3px_rgba(239,68,68,0.3)]'
-                                : 'bg-primary/20 text-primary border-primary/50 shadow-[0_0_15px_-3px_var(--primary)]'
-                            : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
-                          }`}
-                      >
-                        {t === 'offer' ? '🎉 Got Offer' : t === 'interview' ? '⏳ In Process' : '❌ Rejected'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">Interview Outcome</label>
+              <div className="flex gap-2 flex-wrap">
+                {([
+                  { key: "offer", label: "Received Offer", icon: CheckCircle2 },
+                  { key: "interview", label: "In Process", icon: Clock },
+                  { key: "rejection", label: "Rejected", icon: XCircle },
+                ] as const).map((t) => {
+                  const Icon = t.icon;
+                  const active = form.type === t.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      id={`exp-type-${t.key}`}
+                      onClick={() => setForm((f) => ({ ...f, type: t.key }))}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                        active
+                          ? t.key === "offer"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                            : t.key === "rejection"
+                              ? "bg-red-50 text-red-700 border-red-300"
+                              : "bg-indigo-50 text-indigo-700 border-indigo-300"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" /> {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wide">
-                    Your Experience <span className="text-zinc-500 normal-case font-normal">(min 50 chars)</span>
-                  </label>
-                  <div data-color-mode="dark" className="rounded-xl overflow-hidden border border-white/10 shadow-[0_0_15px_-3px_rgba(0,0,0,0.3)]">
-                    <MDEditor
-                      value={form.text}
-                      onChange={(val) => setForm(f => ({ ...f, text: val || "" }))}
-                      preview="edit"
-                      height={250}
-                      className="bg-transparent!"
-                      commands={commands.getCommands().filter((cmd: any) => cmd.name !== 'image')}
-                      extraCommands={[]}
-                    />
-                  </div>
-                  <p className="text-xs text-zinc-500 text-right">{form.text.length} / 5000</p>
-                </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Experience Breakdown{" "}
+                <span className="text-slate-400 font-normal">(Markdown supported, min 50 chars)</span>
+              </label>
+              <div data-color-mode={theme === "dark" ? "dark" : "light"} className="rounded-lg overflow-hidden border border-slate-200">
+                <MDEditor
+                  value={form.text}
+                  onChange={(val) => setForm((f) => ({ ...f, text: val || "" }))}
+                  preview="edit"
+                  height={240}
+                  commands={commands
+                    .getCommands()
+                    .filter((cmd: { name?: string }) => cmd.name !== "image")}
+                  extraCommands={[]}
+                />
+              </div>
+              <p className="text-xs text-slate-400 text-right tabular-nums">
+                {form.text.length} / 5000
+              </p>
+            </div>
 
-                {/* Anonymous toggle */}
-                <div
-                  id="exp-anonymous-toggle"
-                  onClick={() => setIsAnonymous(v => !v)}
-                  className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-all select-none ${isAnonymous
-                      ? 'bg-primary/10 border-primary/40 shadow-[0_0_15px_-5px_var(--primary)]'
-                      : 'bg-white/[0.03] border-white/10 hover:border-white/20'
-                    }`}
-                >
-                  <div className={`flex items-center justify-center h-10 w-10 rounded-lg transition-all ${isAnonymous ? 'bg-primary/20 text-primary' : 'bg-white/5 text-zinc-400'
-                    }`}>
-                    {isAnonymous ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-sm text-zinc-200">
-                      {isAnonymous ? 'Posting Anonymously' : 'Post with your name'}
-                    </p>
-                    <p className="text-xs text-zinc-400 mt-0.5">
-                      {isAnonymous
-                        ? 'Your name will NOT be shown. Only "Anonymous" will appear.'
-                        : 'Your display name will be visible to everyone. Click to hide it.'}
-                    </p>
-                  </div>
-                  <div className={`h-5 w-9 rounded-full transition-all flex items-center px-0.5 ${isAnonymous ? 'bg-primary justify-end' : 'bg-zinc-600 justify-start'
-                    }`}>
-                    <div className="h-4 w-4 rounded-full bg-white shadow" />
-                  </div>
-                </div>
-
-                {!user && (
-                  <p className="text-sm text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-xl px-4 py-3">
-                    ⚠️ You must be logged in to post. Your name will show based on your account.
-                  </p>
-                )}
-
-                <Button
-                  id="exp-submit-btn"
-                  className="w-full rounded-xl h-12 font-bold text-base bg-primary hover:bg-primary/90 text-white shadow-[0_0_15px_-3px_var(--primary)] hover:shadow-[0_0_25px_0_var(--primary)] transition-all"
-                  onClick={handleSubmit}
-                  disabled={submitting}
-                >
-                  {submitting ? 'Posting...' : `Post ${isAnonymous ? 'Anonymously' : 'Experience'}`}
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* ── Post Cards ───────────────────────────────────────────────── */}
-          {filtered.map(post => (
-            <Card
-              key={post.id}
-              className="relative overflow-hidden group bg-white/[0.02] backdrop-blur-xl border-white/5 hover:border-white/20 transition-all duration-300 cursor-pointer hover:-translate-y-1 shadow-[0_8px_32px_rgba(0,0,0,0.2)] hover:shadow-[0_16px_48px_rgba(124,58,237,0.15)]"
-              onClick={() => setSelectedPost(post)}
+            <div
+              id="exp-anonymous-toggle"
+              onClick={() => setIsAnonymous((v) => !v)}
+              className={`flex items-center gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors select-none ${
+                isAnonymous ? "bg-indigo-50/70 border-indigo-200" : "bg-slate-50 border-slate-200"
+              }`}
             >
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div
+                className={`flex items-center justify-center h-9 w-9 rounded-lg ${
+                  isAnonymous ? "bg-indigo-100 text-indigo-700" : "bg-white border border-slate-200 text-slate-500"
+                }`}
+              >
+                {isAnonymous ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </div>
+              <div className="flex-1">
+                <p className="font-medium text-sm text-slate-900">
+                  {isAnonymous ? "Posting Anonymously" : "Posting with your profile name"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {isAnonymous
+                    ? 'Your identity is hidden — displayed publicly as "Anonymous".'
+                    : "Your display name will appear alongside your post. Click to switch."}
+                </p>
+              </div>
+              <div
+                className={`h-5 w-9 rounded-full transition-colors flex items-center px-0.5 ${
+                  isAnonymous ? "bg-indigo-600 justify-end" : "bg-slate-300 justify-start"
+                }`}
+              >
+                <div className="h-4 w-4 rounded-full bg-white shadow-xs" />
+              </div>
+            </div>
 
-              <CardHeader className="pb-3">
-                <div className="flex flex-col md:flex-row justify-between items-start gap-4">
-                  <div className="w-full md:w-auto">
-                    <CardTitle className="text-xl font-bold flex items-center gap-2 text-white group-hover:text-primary transition-colors">
-                      <Building2 className="h-5 w-5 opacity-70" />
+            {!user && (
+              <div className="flex items-center gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>Sign in to publish an interview experience to the community.</span>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <Button
+                id="exp-submit-btn"
+                className="h-10 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+                onClick={handleSubmit}
+                disabled={submitting}
+              >
+                {submitting
+                  ? "Posting..."
+                  : `Post ${isAnonymous ? "Anonymously" : "Experience"}`}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Experience Feed */}
+        <div className="space-y-4">
+          {filtered.map((post) => (
+            <article
+              key={post.id}
+              onClick={() => setSelectedPost(post)}
+              className="bg-white border border-slate-200 hover:border-indigo-300 rounded-xl p-5 sm:p-6 transition-colors cursor-pointer space-y-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <h2 className="text-base sm:text-lg font-semibold text-slate-900 flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <span className="truncate">
                       {post.jobTitle} at {post.company}
-                    </CardTitle>
-                    <div className="text-sm text-zinc-400 mt-2 flex items-center gap-4">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        {post.author === 'Anonymous'
-                          ? <><EyeOff className="h-3.5 w-3.5" /> Anonymous</>
-                          : <><User className="h-3.5 w-3.5" /> {post.author}</>
-                        }
-                      </span>
-                      <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> {post.date}</span>
-                    </div>
-                  </div>
-                  <Badge variant={post.type === 'offer' ? 'default' : 'secondary'}
-                    className={`shrink-0 ${post.type === 'offer' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : post.type === 'rejection' ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-white/10 text-white border-white/20'}`}>
-                    {post.type === 'offer' ? '🎉 Received Offer' : post.type === 'rejection' ? '❌ Rejected' : '⏳ In Process'}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="bg-black/20 p-4 rounded-xl border border-white/5 text-sm md:text-base leading-relaxed text-zinc-300 relative max-h-[120px] overflow-hidden">
-                  <div className="prose prose-sm prose-invert max-w-none line-clamp-3">
-                    <ReactMarkdown>{post.text}</ReactMarkdown>
+                    </span>
+                  </h2>
+                  <div className="text-xs text-slate-500 flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                      {post.author === "Anonymous" ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5 text-slate-400" /> Anonymous
+                        </>
+                      ) : (
+                        <>
+                          <User className="h-3.5 w-3.5 text-slate-400" /> {post.author}
+                        </>
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-slate-400" /> {post.date}
+                    </span>
                   </div>
                 </div>
-                <div className="mt-5 flex items-center gap-3">
+                <OutcomeBadge type={post.type} />
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200/70 rounded-lg p-4 max-h-28 overflow-hidden relative">
+                <div className="prose prose-sm prose-slate dark:prose-invert max-w-none line-clamp-3">
+                  <ReactMarkdown>{post.text}</ReactMarkdown>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`gap-2 transition-all rounded-lg ${upvotedPosts.has(post.id) ? 'text-primary bg-primary/10' : 'text-zinc-400 hover:text-white hover:bg-white/10'}`}
+                    className={`h-8 gap-1.5 text-xs rounded-lg ${
+                      upvotedPosts.has(post.id)
+                        ? "text-indigo-700 bg-indigo-50"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                    }`}
                     onClick={(e) => handleUpvote(post.id, e)}
                   >
-                    <ThumbsUp className="h-4 w-4" /> {post.upvotes} Helpful
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span className="tabular-nums">{post.upvotes}</span> Helpful
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="gap-2 text-zinc-400 hover:text-white hover:bg-white/10 transition-all rounded-lg"
+                    className="h-8 gap-1.5 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
                     onClick={(e) => handleShare(post, e)}
                   >
-                    <Share2 className="h-4 w-4" /> Share
+                    <Share2 className="h-3.5 w-3.5" /> Share
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+                <span className="text-xs font-medium text-indigo-600">Read debrief →</span>
+              </div>
+            </article>
           ))}
 
           {filtered.length === 0 && (
-            <div className="text-center py-20 bg-background/30 rounded-2xl border border-dashed border-border/50">
-              <MessageSquare className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-              <h3 className="text-xl font-semibold mb-2">No experiences found</h3>
-              <p className="text-muted-foreground">Be the first to share an experience for this search!</p>
+            <div className="bg-white border border-dashed border-slate-300 rounded-xl py-16 px-4 text-center">
+              <MessageSquare className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+              <h3 className="text-base font-semibold text-slate-900">No experiences found</h3>
+              <p className="text-sm text-slate-500 mt-1">
+                Try clearing your filters or be the first to contribute your interview debrief.
+              </p>
             </div>
           )}
         </div>
+      </div>
 
-      </main>
-
-      <Footer />
-
-      {/* ── Full Post Modal ──────────────────────────────────────────────── */}
+      {/* Full Story Detail Modal */}
       {selectedPost && (
         <div
-          className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center p-4 pt-20 sm:p-4 bg-background/90 backdrop-blur-md animate-fade-in overflow-y-auto"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto"
           onClick={() => {
             setSelectedPost(null);
             if (shareCode) navigate("/community", { replace: true });
           }}
         >
-          <Card
-            className="w-full max-w-3xl max-h-[80dvh] sm:max-h-[85vh] overflow-y-auto border-2 border-primary/30 shadow-[0_0_40px_-10px_var(--primary)] glass shrink-0"
+          <div
+            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <CardHeader className="border-b border-border/50 bg-background/50 sticky top-0 backdrop-blur pb-6 z-10">
-              <div className="flex justify-between items-start gap-2 md:gap-4">
-                <div className="flex-1">
-                  <CardTitle className="text-xl md:text-3xl font-extrabold flex items-start gap-3">
-                    <Building2 className="h-6 w-6 md:h-8 md:w-8 text-primary shrink-0 mt-1" />
-                    <span className="leading-tight">{selectedPost.jobTitle} at {selectedPost.company}</span>
-                  </CardTitle>
-                  <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-4 md:gap-6">
-                    <span className="font-semibold text-foreground flex items-center gap-1.5">
-                      {selectedPost.author === 'Anonymous'
-                        ? <><EyeOff className="h-4 w-4" /> Anonymous</>
-                        : <>By: {selectedPost.author}</>}
-                    </span>
-                    <span className="flex items-center gap-2"><Calendar className="h-4 w-4" /> {selectedPost.date}</span>
-                  </div>
+            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-4 z-10">
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-indigo-600 shrink-0" />
+                  <span className="truncate">
+                    {selectedPost.jobTitle} at {selectedPost.company}
+                  </span>
+                </h2>
+                <div className="text-xs text-slate-500 flex flex-wrap items-center gap-4">
+                  <span className="font-medium text-slate-700 inline-flex items-center gap-1.5">
+                    {selectedPost.author === "Anonymous" ? (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" /> Anonymous
+                      </>
+                    ) : (
+                      <>
+                        <User className="h-3.5 w-3.5" /> {selectedPost.author}
+                      </>
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5" /> {selectedPost.date}
+                  </span>
                 </div>
-                <Button variant="outline" size="icon"
-                  onClick={() => {
-                    setSelectedPost(null);
-                    if (shareCode) navigate("/community", { replace: true });
-                  }}
-                  className="shrink-0 rounded-full hover:bg-destructive hover:text-destructive-foreground transition-colors w-10 h-10 ml-2">✕</Button>
               </div>
-            </CardHeader>
-            <CardContent className="p-8">
-              <Badge variant={selectedPost.type === 'offer' ? 'default' : 'secondary'}
-                className={`mb-6 text-sm px-4 py-1.5 ${selectedPost.type === 'offer' ? 'bg-green-500/20 text-green-500 border-green-500/30' : ''}`}>
-                {selectedPost.type === 'offer' ? '🎉 Received Offer' : selectedPost.type === 'rejection' ? '❌ Rejected' : '⏳ In Process'}
-              </Badge>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-lg shrink-0"
+                onClick={() => {
+                  setSelectedPost(null);
+                  if (shareCode) navigate("/community", { replace: true });
+                }}
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
 
-              <div className="prose prose-invert max-w-none bg-black/20 p-6 rounded-2xl border border-white/5 text-zinc-200 shadow-inner">
+            <div className="p-6 space-y-6">
+              <div>
+                <OutcomeBadge type={selectedPost.type} />
+              </div>
+
+              <div className="prose prose-slate dark:prose-invert max-w-none bg-slate-50 border border-slate-200 rounded-xl p-5 sm:p-6">
                 <ReactMarkdown>{selectedPost.text}</ReactMarkdown>
               </div>
 
-              <div className="mt-12 pt-6 border-t border-border/50 flex flex-col sm:flex-row gap-4 justify-between items-center bg-background/30 p-4 rounded-xl">
-                <span className="text-muted-foreground font-medium text-center sm:text-left">Was this experience helpful?</span>
+              <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row gap-3 justify-between items-center">
+                <span className="text-xs font-medium text-slate-500">
+                  Was this interview breakdown helpful?
+                </span>
                 <div className="flex gap-2 w-full sm:w-auto justify-center">
-                  <Button variant="outline"
-                    className={`gap-2 transition-all ${upvotedPosts.has(selectedPost.id) ? 'bg-primary text-primary-foreground border-primary' : 'bg-primary/10 hover:bg-primary/20 hover:text-primary border-primary/20'}`}
-                    onClick={() => handleUpvote(selectedPost.id)}>
-                    <ThumbsUp className="h-4 w-4" /> {upvotedPosts.has(selectedPost.id) ? 'Helpful' : 'Upvote'} ({selectedPost.upvotes})
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`gap-1.5 ${
+                      upvotedPosts.has(selectedPost.id)
+                        ? "bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700 hover:text-white"
+                        : "text-slate-700"
+                    }`}
+                    onClick={() => handleUpvote(selectedPost.id)}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    {upvotedPosts.has(selectedPost.id) ? "Helpful" : "Upvote"} (
+                    {selectedPost.upvotes})
                   </Button>
-                  <Button variant="outline"
-                    className="gap-2 bg-muted/40 hover:bg-muted border-border transition-all"
-                    onClick={() => handleShare(selectedPost)}>
-                    <Share2 className="h-4 w-4" /> Share
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-slate-700"
+                    onClick={() => handleShare(selectedPost)}
+                  >
+                    <Share2 className="h-3.5 w-3.5" /> Share
                   </Button>
                 </div>
               </div>
-
-              <div className="mt-4 sm:hidden flex justify-center">
-                <Button variant="ghost" className="w-full rounded-xl border border-border/50 bg-background/50"
-                  onClick={() => {
-                    setSelectedPost(null);
-                    if (shareCode) navigate("/community", { replace: true });
-                  }}>
-                  Close
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
-    </div>
+
+      <Footer />
+    </AppShell>
   );
 }

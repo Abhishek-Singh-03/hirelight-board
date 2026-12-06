@@ -1,16 +1,29 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { JobCard, Job } from "./JobCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, AlertCircle, LogIn, X } from "lucide-react";
-import dayjs from "dayjs";
-import customParseFormat from "dayjs/plugin/customParseFormat";
+import { Badge } from "@/components/ui/badge";
+import {
+  AlertCircle,
+  LogIn,
+  X,
+  Layers,
+  LayoutGrid,
+  Bookmark,
+  ExternalLink,
+  RotateCcw,
+  CheckCircle2,
+  MapPin,
+  Building2,
+  Calendar,
+  Search,
+  ArrowUpRight,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { API_BASE_URL } from "@/lib/api";
-
-dayjs.extend(customParseFormat);
+import { formatDistanceToNow } from "date-fns";
 
 interface JobListProps {
   jobs: Job[];
@@ -23,24 +36,49 @@ interface JobListProps {
   page?: number;
   totalPages?: number;
   onPageChange?: (page: number) => void;
+  defaultSwipeMode?: boolean;
 }
 
-export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loading, resumeText, minLPA, page = 1, totalPages = 1, onPageChange }: JobListProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [isSwipeMode, setIsSwipeMode] = useState(false);
+function stripHtmlTags(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function JobList({
+  jobs,
+  loading,
+  resumeText,
+  minLPA,
+  page = 1,
+  totalPages = 1,
+  onPageChange,
+  defaultSwipeMode = false,
+}: JobListProps) {
+  const [error] = useState<string | null>(null);
+  const [isSwipeMode, setIsSwipeMode] = useState(defaultSwipeMode);
   const [currentSwipeIndex, setCurrentSwipeIndex] = useState(0);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [showSwipeHint, setShowSwipeHint] = useState(false);
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
 
-  // Show spotlight hint only once per browser
+  useEffect(() => {
+    setIsSwipeMode(defaultSwipeMode);
+  }, [defaultSwipeMode]);
+
   useEffect(() => {
     const seen = localStorage.getItem("gjw_swipe_hint_seen");
-    if (!seen) {
-      const t = setTimeout(() => setShowSwipeHint(true), 1800);
+    if (!seen && !defaultSwipeMode) {
+      const t = setTimeout(() => setShowSwipeHint(true), 1600);
       return () => clearTimeout(t);
     }
-  }, []);
+  }, [defaultSwipeMode]);
 
   const dismissHint = () => {
     localStorage.setItem("gjw_swipe_hint_seen", "true");
@@ -49,18 +87,42 @@ export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loadin
 
   const handleSwipeModeToggle = () => {
     dismissHint();
-    setIsSwipeMode(!isSwipeMode);
+    setIsSwipeMode((s) => !s);
   };
-  const [showAuthDialog, setShowAuthDialog] = useState(false);
 
-  // All jobs come pre-filtered and paginated from the backend
-  const filteredJobs = jobs;
-  const jobsToShow   = jobs; // no client-side slicing needed
+  const jobsToShow = jobs;
 
-  // Reset swipe index when jobs list refreshes
   useEffect(() => {
     setCurrentSwipeIndex(0);
+    if (jobs.length > 0) {
+      setSelectedJobId(jobs[0].id);
+    } else {
+      setSelectedJobId(null);
+    }
   }, [jobs]);
+
+  const computeMatch = (job: Job): number | undefined => {
+    if (!resumeText || resumeText.trim().length <= 10) return undefined;
+    const rWords = (resumeText.toLowerCase().match(/\b\w{4,}\b/g) || []) as string[];
+    const jWords = `${job.title} ${job.description || ""} ${job.category || ""}`.toLowerCase().match(/\b\w{4,}\b/g) || [];
+    if (jWords.length > 0) {
+      const uniqueJ = [...new Set(jWords)] as string[];
+      const intersection = uniqueJ.filter((w) => rWords.includes(w));
+      return Math.min(100, Math.round((intersection.length / uniqueJ.length) * 200 + 30));
+    }
+    return 65;
+  };
+
+  const isJobLocked = (job: Job): boolean => {
+    if (minLPA && minLPA > 0 && job.salary) {
+      const nums = job.salary.match(/\d+(\.\d+)?/g);
+      if (nums) {
+        const maxVal = Math.max(...nums.map((n) => parseFloat(n)));
+        if (maxVal < minLPA) return true;
+      }
+    }
+    return false;
+  };
 
   const goToPage = (p: number) => {
     if (p >= 1 && p <= totalPages && onPageChange) {
@@ -79,19 +141,17 @@ export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loadin
     try {
       await fetch(`${API_BASE_URL}/jobs/${job.id}/stage?status=SAVED`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${user?.token}`
-        }
+        headers: { Authorization: `Bearer ${user?.token}` },
       });
-      const saved = JSON.parse(localStorage.getItem('savedJobs') || '[]');
-      if(!saved.find((s: Job) => s.id === job.id)) {
+      const saved = JSON.parse(localStorage.getItem("savedJobs") || "[]");
+      if (!saved.find((s: Job) => s.id === job.id)) {
         saved.push(job);
-        localStorage.setItem('savedJobs', JSON.stringify(saved));
+        localStorage.setItem("savedJobs", JSON.stringify(saved));
       }
     } catch (err) {
       console.error("Failed to sync swipe save:", err);
     }
-    setCurrentSwipeIndex(prev => prev + 1);
+    setCurrentSwipeIndex((prev) => prev + 1);
   };
 
   const handleSwipePass = async (job: Job) => {
@@ -99,44 +159,37 @@ export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loadin
       try {
         await fetch(`${API_BASE_URL}/jobs/${job.id}/stage?status=PASSED`, {
           method: "POST",
-          headers: {
-            "Authorization": `Bearer ${user?.token}`
-          }
+          headers: { Authorization: `Bearer ${user?.token}` },
         });
       } catch (err) {
         console.error("Failed to sync swipe pass:", err);
       }
     }
-    setCurrentSwipeIndex(prev => prev + 1);
+    setCurrentSwipeIndex((prev) => prev + 1);
   };
 
-  // Keyboard navigation for Swipe Mode
   useEffect(() => {
     if (!isSwipeMode) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input/textarea
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
-      
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement).tagName)) return;
       const currentJob = jobsToShow[currentSwipeIndex];
       if (!currentJob) return;
-
-      if (e.key === 'ArrowLeft') {
-        handleSwipePass(currentJob);
-      } else if (e.key === 'ArrowRight') {
-        handleSwipeSave(currentJob);
-      }
+      if (e.key === "ArrowLeft") handleSwipePass(currentJob);
+      else if (e.key === "ArrowRight") handleSwipeSave(currentJob);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSwipeMode, currentSwipeIndex, jobsToShow]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-center space-y-4">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-          <p className="text-muted-foreground">Loading job opportunities...</p>
+      <div className="space-y-4">
+        <div className="h-8 w-48 bg-slate-200/70 rounded-lg animate-pulse" />
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-32 rounded-xl border border-slate-200 bg-white animate-pulse" />
+          ))}
         </div>
       </div>
     );
@@ -144,300 +197,405 @@ export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loadin
 
   if (error) {
     return (
-      <Card className="p-8 text-center">
-        <CardContent className="space-y-4">
-          <AlertCircle className="h-12 w-12 mx-auto text-destructive" />
-          <h3 className="text-lg font-semibold">Unable to load jobs</h3>
-          <p className="text-muted-foreground">{error}</p>
+      <Card className="p-8 text-center bg-white border-slate-200">
+        <CardContent className="space-y-4 pt-2">
+          <AlertCircle className="h-10 w-10 mx-auto text-red-600" />
+          <h3 className="text-base font-semibold text-slate-900">Unable to load jobs</h3>
+          <p className="text-sm text-slate-500">{error}</p>
           <Button onClick={() => window.location.reload()}>Try Again</Button>
         </CardContent>
       </Card>
     );
   }
 
-  if (filteredJobs.length === 0) {
+  if (jobsToShow.length === 0) {
     return (
-      <Card className="p-8 text-center">
-        <CardContent className="space-y-4">
-          <div className="text-4xl">🔍</div>
-          <h3 className="text-lg font-semibold">No jobs found</h3>
-          <p className="text-muted-foreground">
-            Try adjusting your search criteria or filters to find more
-            opportunities.
+      <Card className="p-10 text-center bg-white border-slate-200">
+        <CardContent className="space-y-3 pt-2">
+          <div className="mx-auto h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center">
+            <Search className="h-5 w-5 text-slate-400" />
+          </div>
+          <h3 className="text-base font-semibold text-slate-900">No matching roles found</h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+            Try clearing a category filter, expanding your location, or lowering the minimum salary threshold.
           </p>
         </CardContent>
       </Card>
     );
   }
 
+  const activeDesktopJob = jobsToShow.find((j) => j.id === selectedJobId) || jobsToShow[0];
+
   return (
-    <div id="jobs" className="space-y-6">
-      {/* Results Count & View Toggle */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-xl font-semibold">
-          {filteredJobs.length} Job{filteredJobs.length !== 1 ? "s" : ""} Found
-        </h2>
-        
-        <div className="flex items-center gap-4">
-        {/* Focus Swipe Mode button with spotlight hint */}
-        <div className="relative">
-          {/* Pulsing glow ring — visible only when hint is active */}
-          {showSwipeHint && (
-            <span className="absolute inset-0 -m-1 rounded-lg animate-ping bg-primary/40 pointer-events-none" />
+    <div id="jobs" className="space-y-5">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <h2 className="text-base font-semibold text-slate-900 tabular-nums">
+            {jobsToShow.length} Role{jobsToShow.length !== 1 ? "s" : ""} Shown
+          </h2>
+          {!isSwipeMode && (
+            <span className="text-xs text-slate-500 hidden sm:inline">
+              Page {page} of {totalPages}
+            </span>
           )}
+        </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSwipeModeToggle}
-            className="relative border-primary/50 hover:bg-primary/10 text-primary"
-          >
-            {isSwipeMode ? "Grid View ⊞" : "Focus Swipe Mode ✨"}
-          </Button>
+        <div className="relative flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                dismissHint();
+                setIsSwipeMode(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                !isSwipeMode ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Browse</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSwipeModeToggle}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                isSwipeMode ? "bg-indigo-600 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>Discover Swipe</span>
+            </button>
+          </div>
 
-          {/* Tooltip bubble */}
           {showSwipeHint && (
-            <div className="absolute right-0 top-full mt-3 w-64 z-30 animate-in fade-in slide-in-from-top-1 duration-200">
-              {/* Arrow pointing up */}
-              <div className="absolute -top-1.5 right-4 w-3 h-3 bg-zinc-800 border-l border-t border-zinc-700 rotate-45" />
-              <div className="bg-zinc-900 border border-zinc-700 rounded-xl p-4 shadow-xl shadow-black/50">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <p className="text-sm font-bold text-white leading-tight">✨ Try Focus Swipe Mode!</p>
-                  <button onClick={dismissHint} className="text-zinc-500 hover:text-white flex-shrink-0 mt-0.5">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <p className="text-xs text-zinc-400 leading-relaxed mb-3">
-                  Browse jobs like Tinder — <span className="text-emerald-400 font-semibold">swipe right ❤️</span> to save a job,{" "}
-                  <span className="text-rose-400 font-semibold">swipe left ✕</span> to skip. No distractions, just pure focus.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={dismissHint}
-                    className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
-                  >
-                    Got it
-                  </button>
-                  <button
-                    onClick={handleSwipeModeToggle}
-                    className="ml-auto text-xs font-semibold text-primary hover:text-primary/80 transition-colors flex items-center gap-1"
-                  >
-                    Try it now →
-                  </button>
-                </div>
+            <div className="hidden sm:block absolute right-0 top-full mt-2 w-64 z-30 bg-white border border-slate-200 rounded-xl p-3.5 shadow-lg">
+              <div className="flex items-start justify-between gap-2 mb-1.5">
+                <p className="text-xs font-semibold text-slate-900">Try Discover Swipe Mode</p>
+                <button type="button" onClick={dismissHint} className="text-slate-400 hover:text-slate-700">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed mb-2.5">
+                Triage opportunities one by one — save matches or skip quickly without distractions.
+              </p>
+              <div className="flex justify-between items-center text-xs">
+                <button type="button" onClick={dismissHint} className="text-slate-400 hover:text-slate-600">
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSwipeModeToggle}
+                  className="font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Open Discover &rarr;
+                </button>
               </div>
             </div>
           )}
         </div>
-
-          <div className="text-sm text-muted-foreground hidden md:block">
-            Page {page} of {totalPages}
-          </div>
-        </div>
       </div>
 
-      {/* Job Cards */}
+      {/* Mode 1: Discover Jobs Swipe Studio */}
       {isSwipeMode ? (
-        <div className="flex justify-center items-center py-12 px-4 min-h-[600px]">
+        <div className="surface-card p-5 sm:p-8 flex flex-col items-center justify-center min-h-[460px]">
           {currentSwipeIndex < jobsToShow.length ? (
-            <div className="w-full max-w-2xl relative transform transition-all duration-300">
+            <div className="w-full max-w-xl space-y-6">
+              {/* Progress indicator */}
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs text-slate-500 tabular-nums">
+                  <span>Discovery Deck</span>
+                  <span>
+                    {currentSwipeIndex + 1} of {jobsToShow.length}
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full bg-indigo-600 transition-all duration-200"
+                    style={{ width: `${((currentSwipeIndex + 1) / jobsToShow.length) * 100}%` }}
+                  />
+                </div>
+              </div>
+
               {(() => {
                 const job = jobsToShow[currentSwipeIndex];
-                let matchScore: number | undefined = undefined;
-                if (resumeText && resumeText.trim().length > 10) {
-                  const rWords = (resumeText.toLowerCase().match(/\b\w{4,}\b/g) || []) as string[];
-                  const jWords = (`${job.title} ${job.description || ''} ${job.category}`).toLowerCase().match(/\b\w{4,}\b/g) || [];
-                  if (jWords.length > 0) {
-                    const uniqueJ = [...new Set(jWords)] as string[];
-                    const intersection = uniqueJ.filter(w => rWords.includes(w));
-                    matchScore = Math.min(100, Math.round((intersection.length / uniqueJ.length) * 200 + 30)); 
-                  } else {
-                    matchScore = 65; 
-                  }
-                }
-                
-                let isLocked = false;
-                if (minLPA && minLPA > 0 && job.salary) {
-                  const nums = job.salary.match(/\d+(\.\d+)?/g);
-                  if (nums) {
-                    const maxVal = Math.max(...nums.map(n => parseFloat(n)));
-                    if (maxVal < minLPA) isLocked = true;
-                  }
-                }
-
                 return (
-                  <JobCard 
-                    key={job.id} 
-                    job={job} 
-                    onClick={() => onJobClick(job)} 
-                    matchScore={matchScore} 
-                    isLocked={isLocked}
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    matchScore={computeMatch(job)}
+                    isLocked={isJobLocked(job)}
                     onSwipeLeft={() => handleSwipePass(job)}
                     onSwipeRight={() => handleSwipeSave(job)}
                   />
                 );
               })()}
-              
-              {/* Desktop Buttons & Instructions */}
-              <div className="flex flex-col items-center mt-8 space-y-4">
-                <div className="flex gap-4 w-full justify-center">
-                  <Button 
-                    variant="outline" 
-                    size="lg"
-                    className="flex-1 max-w-[140px] border-destructive/50 hover:bg-destructive/10 text-destructive font-bold text-lg h-14 rounded-2xl"
+
+              {/* Tactile Action Controls */}
+              <div className="flex flex-col items-center space-y-3">
+                <div className="flex items-center gap-3 w-full max-w-md justify-center">
+                  {currentSwipeIndex > 0 && (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setCurrentSwipeIndex((i) => Math.max(0, i - 1))}
+                      title="Undo previous"
+                      className="h-11 w-11 rounded-xl border-slate-200 text-slate-600 shrink-0"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="flex-1 h-11 rounded-xl border-slate-200 text-slate-700 hover:bg-red-50 hover:text-red-700 hover:border-red-200 font-medium text-sm"
                     onClick={() => handleSwipePass(jobsToShow[currentSwipeIndex])}
                   >
-                    ❌ Pass
+                    <X className="h-4 w-4 mr-1.5" /> Skip
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    size="lg"
-                    className="flex-1 max-w-[140px] border-success/50 hover:bg-success/10 text-success font-bold text-lg h-14 rounded-2xl"
+                  <Button
+                    className="flex-1 h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm"
                     onClick={() => handleSwipeSave(jobsToShow[currentSwipeIndex])}
                   >
-                    💚 Save
+                    <Bookmark className="h-4 w-4 mr-1.5" /> Save Role
                   </Button>
                 </div>
-                <div className="text-muted-foreground text-sm flex gap-6 mt-2 opacity-70">
-                  <span className="flex items-center gap-1"><span className="border border-border rounded px-1 text-xs">←</span> or Swipe Left</span>
-                  <span className="flex items-center gap-1"><span className="border border-border rounded px-1 text-xs">→</span> or Swipe Right</span>
+                <div className="text-xs text-slate-400 flex gap-5">
+                  <span>&larr; Arrow / Drag Left to Skip</span>
+                  <span>&rarr; Arrow / Drag Right to Save</span>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="text-center space-y-4">
-              <div className="text-5xl">🎉</div>
-              <h3 className="text-xl font-semibold">You're all caught up!</h3>
-              <p className="text-muted-foreground">You swiped through all jobs on this page.</p>
-              <Button onClick={() => setIsSwipeMode(false)}>Return to Grid</Button>
+            <div className="text-center space-y-3 max-w-sm">
+              <div className="mx-auto h-11 w-11 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              </div>
+              <h3 className="text-base font-semibold text-slate-900">Deck Complete</h3>
+              <p className="text-xs sm:text-sm text-slate-500">
+                You reviewed all {jobsToShow.length} roles on this page. Move to the next page or switch back to browse view.
+              </p>
+              <div className="flex justify-center gap-2 pt-2">
+                <Button variant="outline" size="sm" onClick={() => setCurrentSwipeIndex(0)}>
+                  Review Again
+                </Button>
+                <Button size="sm" onClick={() => setIsSwipeMode(false)} className="bg-slate-900 text-white">
+                  Back to Browse
+                </Button>
+              </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="grid gap-6 min-w-0">
-          {jobsToShow.map((job) => {
-            // Calculate match score
-            let matchScore: number | undefined = undefined;
-            if (resumeText && resumeText.trim().length > 10) {
-              const rWords = (resumeText.toLowerCase().match(/\b\w{4,}\b/g) || []) as string[];
-              const jWords = (`${job.title} ${job.description || ''} ${job.category}`).toLowerCase().match(/\b\w{4,}\b/g) || [];
-              if (jWords.length > 0) {
-                const uniqueJ = [...new Set(jWords)] as string[];
-                const intersection = uniqueJ.filter(w => rWords.includes(w));
-                matchScore = Math.min(100, Math.round((intersection.length / uniqueJ.length) * 200 + 30)); // fake boost for demo
-              } else {
-                matchScore = 65; // default fallback
-              }
-            }
-
-            let isLocked = false;
-            if (minLPA && minLPA > 0 && job.salary) {
-              const nums = job.salary.match(/\d+(\.\d+)?/g);
-              if (nums) {
-                const maxVal = Math.max(...nums.map(n => parseFloat(n)));
-                if (maxVal < minLPA) isLocked = true;
-              }
-            }
-
-            return (
-              <div key={job.id} className="min-w-0 overflow-hidden">
-                <JobCard job={job} onClick={() => onJobClick(job)} matchScore={matchScore} isLocked={isLocked} />
+        /* Mode 2: Split View on Desktop + Clean List on Mobile */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Panel: Compact Scannable Job List */}
+          <div className="lg:col-span-5 space-y-3 min-w-0">
+            {jobsToShow.map((job) => (
+              <div key={job.id} className="min-w-0">
+                <div className="hidden lg:block">
+                  <JobCard
+                    job={job}
+                    compact
+                    disableSwipe
+                    isSelected={activeDesktopJob?.id === job.id}
+                    onClick={() => setSelectedJobId(job.id)}
+                    matchScore={computeMatch(job)}
+                    isLocked={isJobLocked(job)}
+                  />
+                </div>
+                <div className="lg:hidden">
+                  <JobCard
+                    job={job}
+                    disableSwipe
+                    matchScore={computeMatch(job)}
+                    isLocked={isJobLocked(job)}
+                  />
+                </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          {/* Right Panel: Sticky Selected Job Inspector (Desktop) */}
+          {activeDesktopJob && (
+            <div className="hidden lg:block lg:col-span-7 sticky top-20">
+              <div className="surface-card p-6 space-y-5 max-h-[calc(100vh-6.5rem)] overflow-y-auto">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {activeDesktopJob.category && (
+                        <Badge variant="outline" className="text-xs capitalize bg-slate-50 border-slate-200 text-slate-700">
+                          {activeDesktopJob.category}
+                        </Badge>
+                      )}
+                      {activeDesktopJob.type && (
+                        <Badge variant="outline" className="text-xs capitalize bg-slate-50 border-slate-200 text-slate-600">
+                          {activeDesktopJob.type}
+                        </Badge>
+                      )}
+                    </div>
+                    <h3 className="text-xl font-semibold text-slate-900 leading-snug">
+                      {activeDesktopJob.title}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                        <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                        {activeDesktopJob.company}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                        {activeDesktopJob.location}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                        {(() => {
+                          try {
+                            return formatDistanceToNow(new Date(activeDesktopJob.postedOn), { addSuffix: true });
+                          } catch {
+                            return "Recently posted";
+                          }
+                        })()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {(activeDesktopJob.salary || activeDesktopJob.experienceRequired || activeDesktopJob.workMode) && (
+                  <div className="grid grid-cols-3 gap-2.5 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs">
+                    <div>
+                      <span className="text-slate-400 block">Compensation</span>
+                      <span className="font-mono font-semibold text-slate-900 mt-0.5 block">
+                        {activeDesktopJob.salary || "Not disclosed"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Experience</span>
+                      <span className="font-medium text-slate-900 mt-0.5 block">
+                        {activeDesktopJob.experienceRequired || "Flexible"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Work Mode</span>
+                      <span className="font-medium text-slate-900 mt-0.5 block">
+                        {activeDesktopJob.workMode || "On-site / Hybrid"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    onClick={() => window.open(activeDesktopJob.applyLink, "_blank", "noopener,noreferrer")}
+                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-5"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
+                    Apply Now
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate(`/jobs/${activeDesktopJob.id}`, { state: { job: activeDesktopJob } })}
+                    className="text-xs font-medium border-slate-200 text-slate-700"
+                  >
+                    Full Job Page <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
+                  </Button>
+                </div>
+
+                <div className="h-px bg-slate-200" />
+
+                {activeDesktopJob.skills && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Key Skills
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeDesktopJob.skills
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                        .map((sk) => (
+                          <span
+                            key={sk}
+                            className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-xs text-slate-700"
+                          >
+                            {sk}
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Role Overview
+                  </h4>
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                    {stripHtmlTags(activeDesktopJob.description || "Open the full job page for complete details and instructions.")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Pagination Controls */}
+      {/* Pagination */}
       {!isSwipeMode && totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 pt-6 flex-wrap overflow-x-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page === 1}
-            onClick={() => goToPage(page - 1)}
-          >
+        <div className="flex justify-center items-center gap-1.5 pt-4 flex-wrap">
+          <Button variant="outline" size="sm" disabled={page === 1} onClick={() => goToPage(page - 1)} className="h-8 text-xs">
             Prev
           </Button>
-
-        {(() => {
-          const pages: (number | string)[] = [];
-          const maxVisible = 5;
-
-          if (totalPages <= maxVisible) {
-            for (let i = 1; i <= totalPages; i++) pages.push(i);
-          } else {
-            if (page <= 3) {
+          {(() => {
+            const pages: (number | string)[] = [];
+            const maxVisible = 5;
+            if (totalPages <= maxVisible) {
+              for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else if (page <= 3) {
               pages.push(1, 2, 3, 4, 5, "...", totalPages);
             } else if (page >= totalPages - 2) {
-              pages.push(
-                1,
-                "...",
-                totalPages - 4,
-                totalPages - 3,
-                totalPages - 2,
-                totalPages - 1,
-                totalPages
-              );
+              pages.push(1, "...", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
             } else {
-              pages.push(
-                1,
-                "...",
-                page - 1,
-                page,
-                page + 1,
-                "...",
-                totalPages
-              );
+              pages.push(1, "...", page - 1, page, page + 1, "...", totalPages);
             }
-          }
-
-          return pages.map((p, i) =>
-            p === "..." ? (
-              <span key={`dots-${i}`} className="px-2 text-muted-foreground">
-                ...
-              </span>
-            ) : (
-              <Button
-                key={p}
-                variant={page === p ? "default" : "outline"}
-                size="sm"
-                onClick={() => goToPage(Number(p))}
-              >
-                {p}
-              </Button>
-            )
-          );
-        })()}
-
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page === totalPages}
-          onClick={() => goToPage(page + 1)}
-        >
-          Next
-        </Button>
+            return pages.map((p, i) =>
+              p === "..." ? (
+                <span key={`dots-${i}`} className="px-2 text-xs text-slate-400">...</span>
+              ) : (
+                <Button
+                  key={p}
+                  variant={page === p ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => goToPage(Number(p))}
+                  className={`h-8 w-8 p-0 text-xs tabular-nums ${
+                    page === p ? "bg-slate-900 text-white" : "border-slate-200 text-slate-700"
+                  }`}
+                >
+                  {p}
+                </Button>
+              )
+            );
+          })()}
+          <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => goToPage(page + 1)} className="h-8 text-xs">
+            Next
+          </Button>
         </div>
       )}
 
       <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
-        <DialogContent className="sm:max-w-[420px] border border-border/85 shadow-2xl rounded-2xl bg-zinc-950/95 backdrop-blur-xl">
-          <DialogHeader className="space-y-3 pt-4">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center border border-primary/20 shadow-lg shadow-primary/25">
-              <LogIn className="h-6 w-6 text-primary" />
+        <DialogContent className="sm:max-w-[400px] border border-slate-200 bg-white rounded-xl shadow-lg">
+          <DialogHeader className="space-y-2 pt-2">
+            <div className="mx-auto w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+              <LogIn className="h-5 w-5 text-indigo-600" />
             </div>
-            <DialogTitle className="text-xl font-bold text-center bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+            <DialogTitle className="text-lg font-semibold text-center text-slate-900">
               Save Job to Your Board
             </DialogTitle>
-            <DialogDescription className="text-center text-zinc-400 text-sm leading-relaxed px-2">
-              Create a free account or sign in to save jobs, build your tracking board, and sync your applications across mobile and desktop.
+            <DialogDescription className="text-center text-slate-500 text-xs leading-relaxed">
+              Sign in or create a free account to save jobs, track interview progress, and access your Kanban pipeline.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-4 pb-4">
+          <DialogFooter className="flex flex-col sm:flex-row gap-2 pt-2">
             <Button
               variant="outline"
-              className="flex-1 rounded-xl h-11 font-semibold border-zinc-800 hover:bg-zinc-900 transition-all"
+              className="flex-1 h-9 text-xs border-slate-200"
               onClick={() => {
                 setShowAuthDialog(false);
                 navigate("/auth?mode=login");
@@ -446,7 +604,7 @@ export function JobList({ jobs, searchTerm, selectedCategory, onJobClick, loadin
               Sign In
             </Button>
             <Button
-              className="flex-1 rounded-xl h-11 font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all"
+              className="flex-1 h-9 text-xs bg-slate-900 hover:bg-slate-800 text-white"
               onClick={() => {
                 setShowAuthDialog(false);
                 navigate("/auth?mode=register");

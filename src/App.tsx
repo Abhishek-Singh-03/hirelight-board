@@ -28,7 +28,6 @@ import CodeVerseCharacterCreate from "./pages/codeverse/CodeVerseCharacterCreate
 import CodeVerseHub from "./pages/codeverse/CodeVerseHub";
 import CodeVerseWorldMap from "./pages/codeverse/CodeVerseWorldMap";
 import CodeVerseProfile from "./pages/codeverse/CodeVerseProfile";
-import { ParticleBackground } from "./components/ParticleBackground";
 import { PageTransition } from "./components/PageTransition";
 
 const CodeVersePlay = lazy(() => import("./pages/codeverse/CodeVersePlay"));
@@ -152,11 +151,10 @@ function AppRoutes() {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark" enableSystem={false} disableTransitionOnChange={true}>
+    <ThemeProvider attribute="class" defaultTheme="light" storageKey="gjw_theme" enableSystem={false} disableTransitionOnChange={true}>
       <TooltipProvider>
         <AuthProvider>
           <CodeVerseProvider>
-            <ParticleBackground />
             <Toaster />
             <Sonner />
             <BrowserRouter>

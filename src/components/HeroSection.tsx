@@ -1,7 +1,7 @@
-import { Search, TrendingUp, Users, MapPin, Loader2, Sparkles } from "lucide-react";
+import { Search, TrendingUp, Users, MapPin, Loader2, Sparkles, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "react-router-dom";
 
 interface HeroSectionProps {
   searchTerm: string;
@@ -11,91 +11,106 @@ interface HeroSectionProps {
   loading: boolean;
 }
 
-export function HeroSection({ searchTerm, onSearchChange, onSearchSubmit, totalJobs, loading }: HeroSectionProps) {
+export function HeroSection({
+  searchTerm,
+  onSearchChange,
+  onSearchSubmit,
+  totalJobs,
+  loading,
+}: HeroSectionProps) {
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       onSearchSubmit();
     }
   };
 
   const stats = [
-    { icon: TrendingUp, label: "Active Jobs", value: totalJobs.toLocaleString() },
-    { icon: Users, label: "Companies", value: "500+" },
-    { icon: MapPin, label: "Locations", value: "50+" },
+    { icon: TrendingUp, label: "Verified Active Roles", value: totalJobs > 0 ? totalJobs.toLocaleString() : "2,400+" },
+    { icon: Users, label: "Hiring Companies", value: "500+" },
+    { icon: MapPin, label: "Locations & Remote", value: "50+" },
   ];
 
   return (
-    <section className="relative py-12 md:py-20 px-4 pt-16 md:pt-20 bg-gradient-to-br from-primary/5 via-background to-accent/5">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
+    <section className="bg-white border-b border-slate-200 px-4 sm:px-6 py-8 md:py-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-medium">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>AI Career Intelligence &amp; Curated Tech Hiring</span>
+            </div>
 
-      <div className="container mx-auto text-center relative">
-        <div className="max-w-4xl mx-auto space-y-8">
-          {/* Job Agent Link */}
-          <div className="flex justify-center">
-            <a
-              href="/agent"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-card/80 text-xs font-medium text-foreground hover:border-primary/50 transition-colors"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span>Try the free Job Match Agent &rarr;</span>
-            </a>
-          </div>
-
-          {/* Headline */}
-          <div className="space-y-4">
-            <h1 className="text-4xl md:text-6xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-              Find Your Dream Job Today
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold text-slate-900 tracking-tight leading-tight">
+              Find your next engineering role with clarity.
             </h1>
-            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Discover thousands of job opportunities from top companies. Start your career journey with JobWise.
+
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+              Search verified roles across startups and enterprises, swipe to shortlist in Discover Mode, or let the AI Job Agent rank matches from your resume.
             </p>
-          </div>
 
-          {/* Search Section — hidden on mobile since the header already has a search bar */}
-          <div className="hidden md:block max-w-2xl mx-auto">
-            <Card className="p-6 shadow-lg">
-              <div className="flex flex-col md:flex-row md:space-x-2 space-y-2 md:space-y-0">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Job title, keywords, or company"
-                    value={searchTerm}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    className="pl-10 h-12 text-base"
-                  />
-                </div>
-                <Button
-                  onClick={onSearchSubmit}
-                  size="lg"
-                  className="h-12 md:px-8 w-full md:w-auto"
-                >
-                  Search Jobs
-                </Button>
+            {/* Primary Search Bar */}
+            <div className="flex flex-col sm:flex-row gap-2 max-w-xl pt-1">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  placeholder="Title, skill (React, Java, SQL), or company..."
+                  value={searchTerm}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  onKeyDown={handleKeyPress}
+                  className="pl-9 h-10 bg-slate-50 border-slate-200 text-sm text-slate-900"
+                />
               </div>
-            </Card>
+              <Button
+                onClick={onSearchSubmit}
+                className="h-10 px-5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium shrink-0"
+              >
+                Search Jobs
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+              <Link
+                to="/agent"
+                className="inline-flex items-center gap-1.5 font-medium text-indigo-600 hover:text-indigo-700"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Open AI Job Agent</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold leading-none">
+                  Free
+                </span>
+                <span>&rarr;</span>
+              </Link>
+              <span className="text-slate-300">|</span>
+              <Link
+                to="/?view=swipe#jobs"
+                className="inline-flex items-center gap-1.5 font-medium text-slate-600 hover:text-slate-900"
+              >
+                <Layers className="h-3.5 w-3.5" /> Try Discover Swipe Mode
+              </Link>
+            </div>
           </div>
 
-          {/* Stats — always 3 columns so they never stack and take the full viewport */}
-          <div className="grid grid-cols-3 gap-3 md:gap-6 max-w-3xl mx-auto pt-6 md:pt-8">
-            {stats.map((stat, index) => (
-              <Card key={index} className="p-3 md:p-6 text-center border-0 shadow-md">
-                <CardContent className="p-0 space-y-1 md:space-y-2">
-                  <stat.icon className="h-5 w-5 md:h-8 md:w-8 mx-auto text-primary" />
-                  <div className="text-lg md:text-2xl font-bold">
-                    {loading && stat.label === "Active Jobs" ? (
-                      <Loader2 className="h-5 w-5 animate-spin mx-auto inline-block" />
-                    ) : (
-                      stat.value
-                    )}
-                  </div>
-                  <div className="text-xs md:text-sm text-muted-foreground">{stat.label}</div>
-                </CardContent>
-              </Card>
+          {/* Metrics Summary Grid */}
+          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
+            {stats.map((stat) => (
+              <div
+                key={stat.label}
+                className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5"
+              >
+                <stat.icon className="h-4 w-4 text-indigo-600" />
+                <div className="text-lg sm:text-xl font-semibold text-slate-900 tabular-nums">
+                  {loading && stat.label === "Verified Active Roles" ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                  ) : (
+                    stat.value
+                  )}
+                </div>
+                <div className="text-[11px] font-medium text-slate-500 leading-snug">
+                  {stat.label}
+                </div>
+              </div>
             ))}
           </div>
-
         </div>
       </div>
     </section>

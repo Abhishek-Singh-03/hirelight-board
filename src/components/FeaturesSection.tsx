@@ -1,151 +1,117 @@
 import { useNavigate } from "react-router-dom";
-import { Sparkles, Heart, LayoutDashboard, FileText, ArrowRight } from "lucide-react";
+import { Sparkles, Bookmark, LayoutDashboard, FileText, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 
 const features = [
   {
-    icon: Heart,
-    color: "from-rose-500/20 to-pink-500/10",
-    iconColor: "text-rose-400",
-    borderColor: "group-hover:border-rose-500/50",
-    glowColor: "bg-rose-500/10",
-    title: "Swipe to Save Jobs",
-    subtitle: "Tinder for Jobs",
+    icon: Bookmark,
+    iconBg: "bg-rose-50 border-rose-200",
+    iconColor: "text-rose-600",
+    title: "Discover Swipe Studio",
+    subtitle: "Swipe or Browse",
     description:
-      "Swipe right on jobs you love, left to skip. No more endless scrolling — GoJobWise remembers your picks.",
-    badge: "🔥 Most Popular",
+      "Save strong roles with a quick swipe or inspect full descriptions side by side without losing your place.",
+    badge: "Fast Discovery",
   },
   {
     icon: LayoutDashboard,
-    color: "from-violet-500/20 to-purple-500/10",
-    iconColor: "text-violet-400",
-    borderColor: "group-hover:border-violet-500/50",
-    glowColor: "bg-violet-500/10",
-    title: "Track Every Application",
-    subtitle: "Kanban Board",
+    iconBg: "bg-indigo-50 border-indigo-200",
+    iconColor: "text-indigo-600",
+    title: "Kanban Application Tracker",
+    subtitle: "Structured Pipeline",
     description:
-      "Your personal job tracker. Move applications from Saved → Applied → Interviewing → Offer. Never lose track again.",
-    badge: "✨ Free Forever",
+      "Move applications cleanly across Saved, Applied, Interviewing, and Offer stages from one workspace.",
+    badge: "Free Forever",
   },
   {
     icon: FileText,
-    color: "from-emerald-500/20 to-teal-500/10",
-    iconColor: "text-emerald-400",
-    borderColor: "group-hover:border-emerald-500/50",
-    glowColor: "bg-emerald-500/10",
+    iconBg: "bg-emerald-50 border-emerald-200",
+    iconColor: "text-emerald-600",
     title: "AI Cover Letter Generator",
-    subtitle: "Write in Seconds",
+    subtitle: "Tailored Applications",
     description:
-      "Paste your resume on any job page. Our AI reads both and instantly crafts a tailored cover letter that gets interviews.",
-    badge: "🤖 AI Powered",
+      "Match your resume highlights directly to each role description to draft concise, relevant cover letters.",
+    badge: "Resume Match",
   },
   {
     icon: Sparkles,
-    color: "from-amber-500/20 to-orange-500/10",
-    iconColor: "text-amber-400",
-    borderColor: "group-hover:border-amber-500/50",
-    glowColor: "bg-amber-500/10",
-    title: "AI Resume Matching",
-    subtitle: "Find Your Best Fit",
+    iconBg: "bg-amber-50 border-amber-200",
+    iconColor: "text-amber-600",
+    title: "AI Job Agent",
+    subtitle: "Skill Scoring",
     description:
-      "Paste your resume and we'll instantly filter 2,000+ jobs to only show roles that match your exact skill set.",
-    badge: "⚡ Instant",
+      "Evaluate 2,000+ open positions against your skills and experience to surface high-fit opportunities first.",
+    badge: "BYOK Ready",
   },
 ];
-
-const containerVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.12 } },
-};
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } },
-};
 
 export function FeaturesSection() {
   const navigate = useNavigate();
 
   return (
-    <section className="py-24 px-4 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute inset-0 bg-gradient-to-b from-background via-primary/3 to-background pointer-events-none" />
-
-      <div className="container mx-auto relative">
-        {/* Header */}
-        <div className="text-center mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 text-primary text-sm font-semibold px-4 py-1.5 rounded-full">
-            <Sparkles className="h-4 w-4" />
-            Why GoJobWise?
+    <section className="py-16 px-4 bg-[#F8FAFC] border-t border-slate-200">
+      <div className="max-w-6xl mx-auto">
+        <div className="text-center mb-12 space-y-3">
+          <div className="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold px-3 py-1 rounded-full">
+            <Sparkles className="h-3.5 w-3.5" />
+            Career Intelligence Platform
           </div>
-          <h2 className="text-3xl md:text-5xl font-bold text-white">
-            Job hunting,{" "}
-            <span className="bg-gradient-to-r from-primary to-violet-400 bg-clip-text text-transparent">
-              reimagined.
-            </span>
+          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Built to bring clarity to your job search
           </h2>
-          <p className="text-zinc-400 text-lg max-w-xl mx-auto">
-            Sign up free and unlock tools that help you apply smarter, not harder.
+          <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
+            Create a free account to unlock tracking, compensation insights, and AI-assisted role
+            matching.
           </p>
         </div>
 
-        {/* Feature Cards Grid */}
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-5xl mx-auto"
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-        >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {features.map((f) => (
             <motion.div
               key={f.title}
-              variants={cardVariants}
-              className={`group relative rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 overflow-hidden backdrop-blur-sm transition-all duration-300 hover:shadow-xl ${f.borderColor}`}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.2 }}
+              className="rounded-xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition-colors"
             >
-              {/* Glow orb */}
-              <div
-                className={`absolute top-0 right-0 w-40 h-40 ${f.glowColor} rounded-full blur-3xl -mr-12 -mt-12 pointer-events-none group-hover:scale-125 transition-transform duration-500`}
-              />
-
-              <div className="relative z-10 flex flex-col h-full gap-4">
-                {/* Top row: icon + badge */}
+              <div className="flex flex-col h-full gap-4">
                 <div className="flex items-center justify-between">
                   <div
-                    className={`w-12 h-12 rounded-xl bg-gradient-to-br ${f.color} flex items-center justify-center border border-white/5`}
+                    className={`w-10 h-10 rounded-lg border flex items-center justify-center ${f.iconBg}`}
                   >
-                    <f.icon className={`h-6 w-6 ${f.iconColor}`} />
+                    <f.icon className={`h-5 w-5 ${f.iconColor}`} />
                   </div>
-                  <span className="text-xs font-semibold text-zinc-400 bg-zinc-800 border border-zinc-700 px-2.5 py-1 rounded-full">
+                  <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
                     {f.badge}
                   </span>
                 </div>
 
-                {/* Text */}
                 <div>
-                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-widest mb-1">
+                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
                     {f.subtitle}
                   </p>
-                  <h3 className="text-lg font-bold text-white mb-2">{f.title}</h3>
-                  <p className="text-sm text-zinc-400 leading-relaxed">{f.description}</p>
+                  <h3 className="text-base font-semibold text-slate-900 mb-1.5">{f.title}</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">{f.description}</p>
                 </div>
               </div>
             </motion.div>
           ))}
-        </motion.div>
+        </div>
 
-        {/* CTA */}
-        <div className="text-center mt-12">
+        <div className="text-center mt-10">
           <Button
             size="lg"
-            onClick={() => navigate("/signup")}
-            className="bg-primary hover:bg-primary/90 text-white font-semibold px-8 py-4 rounded-xl shadow-lg shadow-primary/25 group"
+            onClick={() => navigate("/auth?mode=register")}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-6 h-11 rounded-lg group"
           >
-            Get Started — It's Free
-            <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+            Create Free Account
+            <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
           </Button>
-          <p className="text-zinc-500 text-sm mt-3">No credit card required. 2,000+ jobs ready.</p>
+          <p className="text-slate-500 text-xs mt-2.5">
+            Free for candidates. Verified roles updated daily.
+          </p>
         </div>
       </div>
     </section>
