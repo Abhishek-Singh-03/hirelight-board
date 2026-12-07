@@ -544,11 +544,12 @@ export function inferPreferencesFromResume(
     new Set(detectedLocations.length > 0 ? ["Remote", ...detectedLocations.slice(0, 3)] : ["Remote"])
   );
 
-  const yrs = parsed.experienceYears ?? 1;
+  const yrs = parsed.experienceYears !== undefined ? parsed.experienceYears : 1;
+  const maxExp = yrs === 0 ? 1 : yrs === 1 ? 2 : yrs + 3;
   return {
     desiredTitles: Array.from(new Set(desiredTitles)).slice(0, 5),
     preferredLocations,
-    minExperience: Math.max(0, yrs - 1),
-    maxExperience: Math.max(2, yrs + 3),
+    minExperience: yrs <= 1 ? 0 : Math.max(0, yrs - 1),
+    maxExperience: maxExp,
   };
 }

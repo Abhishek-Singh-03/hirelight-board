@@ -1,4 +1,4 @@
-import { Search, TrendingUp, Users, MapPin, Loader2, Sparkles, Layers } from "lucide-react";
+import { Search, TrendingUp, Users, MapPin, Loader2, Sparkles, Layers, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
@@ -18,10 +18,9 @@ export function HeroSection({
   totalJobs,
   loading,
 }: HeroSectionProps) {
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      onSearchSubmit();
-    }
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSearchSubmit();
   };
 
   const stats = [
@@ -49,24 +48,33 @@ export function HeroSection({
             </p>
 
             {/* Primary Search Bar */}
-            <div className="flex flex-col sm:flex-row gap-2 max-w-xl pt-1">
+            <form onSubmit={handleFormSubmit} className="flex flex-col sm:flex-row gap-2 max-w-xl pt-1">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <Input
                   placeholder="Title, skill (React, Java, SQL), or company..."
                   value={searchTerm}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  onKeyDown={handleKeyPress}
-                  className="pl-9 h-10 bg-slate-50 border-slate-200 text-sm text-slate-900"
+                  className="pl-9 pr-8 h-10 bg-slate-50 border-slate-200 text-sm text-slate-900"
                 />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               <Button
-                onClick={onSearchSubmit}
+                type="submit"
                 className="h-10 px-5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium shrink-0"
               >
                 Search Jobs
               </Button>
-            </div>
+            </form>
 
             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
               <Link

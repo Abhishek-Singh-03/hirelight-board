@@ -17,7 +17,7 @@ import {
   AgentStats,
 } from "@/lib/agent/types";
 import { AgentStorage } from "@/lib/agent/agentStorage";
-import { evaluateRuleMatch } from "@/lib/agent/ruleMatcher";
+import { evaluateRuleMatch, isOverSeniorForCandidate } from "@/lib/agent/ruleMatcher";
 import { evaluateJobWithBYOK } from "@/lib/agent/aiProviderClient";
 import { discoverJobsFromAllSources } from "@/lib/agent/discoveryConnectors";
 import { useAuth } from "@/context/AuthContext";
@@ -67,6 +67,7 @@ export default function AgentDashboard() {
 
   const [filterScore, setFilterScore] = useState<"all" | "80" | "70">("all");
   const [filterLocation, setFilterLocation] = useState<string>("all");
+  const [includeSeniorRoles, setIncludeSeniorRoles] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
@@ -153,8 +154,17 @@ export default function AgentDashboard() {
         status: savedJobIds.has(String(job.id)) ? "saved" : "discovered",
       }));
 
-      const relevantPool = preRanked.filter((m) => m.evaluation.matchScore >= 25);
-      const sortedPool = (relevantPool.length >= 10 ? relevantPool : preRanked).sort(
+      const candidateExp = activeProfile.experienceYears ?? 0;
+      const levelMatchedPool =
+        candidateExp <= 1 && !includeSeniorRoles
+          ? preRanked.filter(
+              (m) => !isOverSeniorForCandidate(m.job, candidateExp, activePreferences.maxExperience)
+            )
+          : preRanked;
+      const basePool = levelMatchedPool.length > 0 ? levelMatchedPool : preRanked;
+
+      const relevantPool = basePool.filter((m) => m.evaluation.matchScore >= 25);
+      const sortedPool = (relevantPool.length >= 10 ? relevantPool : basePool).sort(
         (a, b) => b.evaluation.matchScore - a.evaluation.matchScore
       );
 
@@ -333,14 +343,25 @@ export default function AgentDashboard() {
     return "Good evening";
   };
 
-  const filteredMatches = matches.filter((m) => {
+  const isEntryCandidate = (profile?.experienceYears ?? 1) <= 1;
+  const isActivelyFiltering =
+    searchQuery.trim().length > 0 || filterScore !== "all" || filterLocation !== "all";
+
+  const sourceListForFilter = isActivelyFiltering ? activePool : matches;
+
+  const filteredMatches = sourceListForFilter.filter((m) => {
+    if (isEntryCandidate && !includeSeniorRoles) {
+      if (isOverSeniorForCandidate(m.job, profile?.experienceYears ?? 0, preferences.maxExperience)) {
+        return false;
+      }
+    }
     if (filterScore === "80" && m.evaluation.matchScore < 80) return false;
     if (filterScore === "70" && m.evaluation.matchScore < 70) return false;
     if (filterLocation === "remote" && !m.job.location?.toLowerCase().includes("remote")) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchText = `${m.job.title} ${m.job.company} ${m.job.location} ${m.evaluation.matchingSkills.join(" ")}`.toLowerCase();
-      if (!matchText.includes(q)) return false;
+    if (searchQuery.trim()) {
+      const tokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matchText = `${m.job.title} ${m.job.company} ${m.job.location} ${m.job.description || ""} ${m.job.skills || ""} ${m.evaluation.skillsMatched.join(" ")} ${m.evaluation.whyMatched.join(" ")}`.toLowerCase();
+      if (!tokens.every((t) => matchText.includes(t))) return false;
     }
     return true;
   });
@@ -392,6 +413,9 @@ export default function AgentDashboard() {
     <AppShell
       title={`${getGreeting()} — AI Job Search Agent`}
       subtitle="Multi-source discovery ranked transparently against your resume, target roles, and skill gaps."
+      searchTerm={searchQuery}
+      onSearchChange={setSearchQuery}
+      onSearchSubmit={() => {}}
       headerActions={
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -484,8 +508,10 @@ export default function AgentDashboard() {
                   {profile?.headline || "Set up your resume profile"}
                 </div>
                 <p className="text-xs text-slate-500">
-                  Exp: {preferences.minExperience}–{preferences.maxExperience} yrs &bull;{" "}
-                  {aiConfig.isValid ? `BYOK ${aiConfig.provider.toUpperCase()}` : "Deterministic Matcher"}
+                  {profile?.experienceYears === 0
+                    ? "0 yrs (Fresher / Entry-level)"
+                    : `Exp: ${preferences.minExperience}–${preferences.maxExperience} yrs`}{" "}
+                  &bull; {aiConfig.isValid ? `BYOK ${aiConfig.provider.toUpperCase()}` : "Deterministic Matcher"}
                 </p>
               </div>
 
@@ -600,6 +626,20 @@ export default function AgentDashboard() {
                 >
                   Remote Only
                 </button>
+
+                {isEntryCandidate && (
+                  <button
+                    type="button"
+                    onClick={() => setIncludeSeniorRoles((prev) => !prev)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      !includeSeniorRoles
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    {includeSeniorRoles ? "Showing All Levels" : "Entry / Fresher Only"}
+                  </button>
+                )}
               </div>
             </div>
 

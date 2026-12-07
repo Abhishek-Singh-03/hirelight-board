@@ -1,6 +1,6 @@
 import { Job } from "@/components/JobCard";
 import { CandidateProfile, AgentSearchPreferences, JobMatchEvaluation, UserAiConfiguration, AiProvider } from "./types";
-import { evaluateRuleMatch } from "./ruleMatcher";
+import { evaluateRuleMatch, isOverSeniorForCandidate } from "./ruleMatcher";
 
 /**
  * Client-Side BYOK AI Evaluator.
@@ -142,6 +142,7 @@ export async function evaluateJobWithBYOK(
 
   const prompt = `You are a senior tech recruiter and hiring manager. Evaluate this candidate for this job posting objectively.
 Never invent candidate skills. Never fabricate salary data.
+Important seniority rule: Candidate has ${profile.experienceYears} years of experience. If candidate has <= 1 year of experience and the job title/requirements ask for Senior, Lead, Staff, Principal, Manager, Architect, or 3+ years of experience, score matchScore <= 25 and state the experience level gap clearly.
 
 Candidate Profile:
 - Headline: ${profile.headline || "Software Engineer"}
@@ -310,10 +311,14 @@ Respond strictly in valid JSON format:
     // Parse output JSON safely
     const cleanJson = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(cleanJson);
+    let score = typeof parsed.matchScore === "number" ? Math.min(100, Math.max(10, parsed.matchScore)) : 80;
+    if (isOverSeniorForCandidate(job, profile.experienceYears ?? 0, preferences?.maxExperience)) {
+      score = Math.min(score, 24);
+    }
 
     return {
       jobId: job.id,
-      matchScore: typeof parsed.matchScore === "number" ? Math.min(100, Math.max(20, parsed.matchScore)) : 80,
+      matchScore: score,
       whyMatched: Array.isArray(parsed.whyMatched) ? parsed.whyMatched : ["Strong skill overlap with requirements"],
       skillsMatched: Array.isArray(parsed.skillsMatched) ? parsed.skillsMatched : profile.skills.slice(0, 5),
       skillsGap: Array.isArray(parsed.skillsGap) ? parsed.skillsGap : [],

@@ -31,6 +31,7 @@ import {
   User as UserIcon,
   Sun,
   Moon,
+  X,
 } from "lucide-react";
 
 interface AppShellProps {
@@ -479,7 +480,14 @@ export function AppShell({
 
             {/* Quick Global Job Search */}
             <div className="hidden sm:flex items-center relative max-w-md w-full">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 pointer-events-none" />
+              <button
+                type="button"
+                onClick={handleSearchTrigger}
+                aria-label="Run search"
+                className="absolute left-2.5 text-slate-400 hover:text-slate-700"
+              >
+                <Search className="h-4 w-4" />
+              </button>
               <Input
                 placeholder="Search roles, skills, or companies..."
                 value={searchTerm !== undefined ? searchTerm : localSearch}
@@ -488,10 +496,26 @@ export function AppShell({
                   else setLocalSearch(e.target.value);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSearchTrigger();
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSearchTrigger();
+                  }
                 }}
-                className="h-9 pl-9 pr-3 bg-slate-50 border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-500 rounded-lg"
+                className="h-9 pl-9 pr-8 bg-slate-50 border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-500 rounded-lg"
               />
+              {(searchTerm !== undefined ? searchTerm : localSearch) && (
+                <button
+                  type="button"
+                  aria-label="Clear global search"
+                  onClick={() => {
+                    if (onSearchChange) onSearchChange("");
+                    else setLocalSearch("");
+                  }}
+                  className="absolute right-2.5 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 

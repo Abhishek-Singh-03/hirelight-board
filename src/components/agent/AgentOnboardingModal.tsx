@@ -393,7 +393,15 @@ export function AgentOnboardingModal({
                     min="0"
                     max="40"
                     value={profile.experienceYears}
-                    onChange={(e) => setProfile((p) => ({ ...p, experienceYears: parseFloat(e.target.value) || 0 }))}
+                    onChange={(e) => {
+                      const nextExp = Math.max(0, parseFloat(e.target.value) || 0);
+                      setProfile((p) => ({ ...p, experienceYears: nextExp }));
+                      setPreferences((prev) => ({
+                        ...prev,
+                        minExperience: nextExp <= 1 ? 0 : Math.max(0, Math.floor(nextExp - 1)),
+                        maxExperience: nextExp === 0 ? 1 : nextExp === 1 ? 2 : Math.round(nextExp + 3),
+                      }));
+                    }}
                   />
                 </div>
                 <div className="space-y-1.5">

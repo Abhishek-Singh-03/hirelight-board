@@ -154,11 +154,16 @@ export async function discoverJobsFromAllSources(
     return added;
   };
 
-  // 1. Fetch from GoJobWise Database: run targeted queries for candidate's desired titles + broad recent pool
+  // 1. Fetch from GoJobWise Database: tailored queries for desired titles, entry-level roles when fresher, + recent pool
   try {
     const dbRequests: Promise<Response>[] = [
       fetch(`${API_BASE_URL}/jobs?pageSize=100`),
     ];
+
+    if ((preferences?.maxExperience ?? 5) <= 2) {
+      dbRequests.push(fetch(`${API_BASE_URL}/jobs?category=fresher&pageSize=60`));
+      dbRequests.push(fetch(`${API_BASE_URL}/jobs?category=internship&pageSize=40`));
+    }
 
     const primaryTitles = (preferences?.desiredTitles || []).slice(0, 2);
     for (const title of primaryTitles) {

@@ -51,13 +51,33 @@ public class JobResource {
         String loc    = nullIfEmpty(location);
         String jtype  = nullIfEmpty(jobType);
 
+        // Tokenize search query into up to 4 whitespace-separated terms so queries like
+        // "Razorpay React" or "Backend Java Bengaluru" match accurately across fields.
+        String[] sTokens = new String[4];
+        if (srch != null) {
+            String[] parts = srch.split("\\s+");
+            for (int i = 0; i < Math.min(parts.length, 4); i++) {
+                sTokens[i] = parts[i].trim().isEmpty() ? null : parts[i].trim();
+            }
+        }
+
+        // Split comma-separated jobType filters into up to 4 work-type options
+        String[] jtTokens = new String[4];
+        if (jtype != null) {
+            String[] parts = jtype.split(",");
+            int idx = 0;
+            for (String p : parts) {
+                if (idx >= 4) break;
+                String trimmed = p.trim().toLowerCase();
+                if (!trimmed.isEmpty()) jtTokens[idx++] = trimmed;
+            }
+        }
+
         // For AI resume matching: the frontend sends comma-separated skills.
-        // We pick the first skill keyword for the SQL LIKE — this covers the dominant skill.
-        // (Full multi-skill ranking would require a score column; this is fast & effective.)
+        // We pick the longest specific skill keyword for the SQL LIKE — this covers the dominant skill.
         String skillParam = null;
         if (skills != null && !skills.trim().isEmpty()) {
             String[] skillArr = skills.split(",");
-            // Use the longest skill token (usually the most specific)
             skillParam = java.util.Arrays.stream(skillArr)
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
@@ -65,8 +85,21 @@ public class JobResource {
                 .orElse(null);
         }
 
-        List<Job> jobs = jobDao.getJobsPaginated(cat, srch, loc, jtype, skillParam, pageSize, offset);
-        int total      = jobDao.countJobsPaginated(cat, srch, loc, jtype, skillParam);
+        List<Job> jobs = jobDao.getJobsPaginated(
+            cat,
+            sTokens[0], sTokens[1], sTokens[2], sTokens[3],
+            loc,
+            jtTokens[0], jtTokens[1], jtTokens[2], jtTokens[3],
+            skillParam,
+            pageSize, offset
+        );
+        int total = jobDao.countJobsPaginated(
+            cat,
+            sTokens[0], sTokens[1], sTokens[2], sTokens[3],
+            loc,
+            jtTokens[0], jtTokens[1], jtTokens[2], jtTokens[3],
+            skillParam
+        );
 
         // Exclude already-swiped jobs for authenticated users (post-filter — small list)
         Integer userId = getUserIdFromAuth(authHeader);

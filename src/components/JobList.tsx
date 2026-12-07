@@ -36,6 +36,7 @@ interface JobListProps {
   page?: number;
   totalPages?: number;
   onPageChange?: (page: number) => void;
+  onResetFilters?: () => void;
   defaultSwipeMode?: boolean;
 }
 
@@ -57,6 +58,7 @@ export function JobList({
   page = 1,
   totalPages = 1,
   onPageChange,
+  onResetFilters,
   defaultSwipeMode = false,
 }: JobListProps) {
   const [error] = useState<string | null>(null);
@@ -210,17 +212,26 @@ export function JobList({
 
   if (jobsToShow.length === 0) {
     return (
-      <Card className="p-10 text-center bg-white border-slate-200">
-        <CardContent className="space-y-3 pt-2">
-          <div className="mx-auto h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center">
-            <Search className="h-5 w-5 text-slate-400" />
-          </div>
-          <h3 className="text-base font-semibold text-slate-900">No matching roles found</h3>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-            Try clearing a category filter, expanding your location, or lowering the minimum salary threshold.
-          </p>
-        </CardContent>
-      </Card>
+      <div id="jobs">
+        <Card className="p-10 text-center bg-white border-slate-200">
+          <CardContent className="space-y-3 pt-2">
+            <div className="mx-auto h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center">
+              <Search className="h-5 w-5 text-slate-400" />
+            </div>
+            <h3 className="text-base font-semibold text-slate-900">No matching roles found</h3>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+              Try clearing a category filter, expanding your location, or trying a broader job title or company name.
+            </p>
+            {onResetFilters && (
+              <div className="pt-1">
+                <Button variant="outline" size="sm" onClick={onResetFilters}>
+                  Clear search &amp; filters
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

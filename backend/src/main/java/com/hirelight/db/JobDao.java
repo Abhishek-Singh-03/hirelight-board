@@ -23,38 +23,70 @@ public interface JobDao {
     List<Job> getAllJobs();
 
     /**
-     * Paginated + server-side filtered query.
-     * skills: comma-separated skill keywords to match against title/description/category (empty = no filter).
-     * excludeIds: comma-separated job IDs to exclude (already swiped by user). Pass empty string to skip.
+     * Paginated + server-side tokenized & multi-filter query.
+     * Supports multi-word search (up to 4 space-separated tokens matching across title, company,
+     * location, skills, category, description, or ID), comma-separated jobType values, and expanded IT/Remote categories.
      */
     @SqlQuery("SELECT " + COLS + "FROM jobs " +
-              "WHERE (:category IS NULL OR :category = '' OR :category = 'all' OR LOWER(category) LIKE CONCAT('%', LOWER(:category), '%') OR (:category = 'remote' AND LOWER(location) LIKE '%remote%')) " +
-              "AND (:search IS NULL OR :search = '' OR LOWER(title) LIKE CONCAT('%', LOWER(:search), '%') OR LOWER(company) LIKE CONCAT('%', LOWER(:search), '%') OR LOWER(location) LIKE CONCAT('%', LOWER(:search), '%')) " +
-              "AND (:location IS NULL OR :location = '' OR LOWER(location) LIKE CONCAT('%', LOWER(:location), '%')) " +
-              "AND (:jobType IS NULL OR :jobType = '' OR LOWER(type) LIKE CONCAT('%', LOWER(:jobType), '%')) " +
-              "AND (:skills IS NULL OR :skills = '' OR LOWER(title) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(description) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(category) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(skills) LIKE CONCAT('%', LOWER(:skills), '%')) " +
+              "WHERE (:category IS NULL OR :category = '' OR :category = 'all' " +
+              "  OR LOWER(COALESCE(category, '')) LIKE CONCAT('%', LOWER(:category), '%') " +
+              "  OR (:category = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')) " +
+              "  OR (:category = 'it' AND (LOWER(COALESCE(category, '')) IN ('tech', 'it', 'software', 'engineering', 'developer') OR LOWER(COALESCE(category, '')) LIKE '%tech%' OR LOWER(COALESCE(category, '')) LIKE '%software%'))) " +
+              "AND (:t1 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t1), '%')) " +
+              "AND (:t2 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t2), '%')) " +
+              "AND (:t3 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t3), '%')) " +
+              "AND (:t4 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t4), '%')) " +
+              "AND (:location IS NULL OR :location = '' OR LOWER(COALESCE(location, '')) LIKE CONCAT('%', LOWER(:location), '%') OR LOWER(COALESCE(work_mode, '')) LIKE CONCAT('%', LOWER(:location), '%')) " +
+              "AND (:jt1 IS NULL OR " +
+              "  LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt1), '%') OR (:jt1 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')) " +
+              "  OR (:jt2 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt2), '%') OR (:jt2 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')))) " +
+              "  OR (:jt3 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt3), '%') OR (:jt3 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')))) " +
+              "  OR (:jt4 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt4), '%') OR (:jt4 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%'))))) " +
+              "AND (:skills IS NULL OR :skills = '' OR LOWER(CONCAT_WS(' ', title, description, category, skills)) LIKE CONCAT('%', LOWER(:skills), '%')) " +
               "ORDER BY posted_on DESC " +
               "LIMIT :limit OFFSET :offset")
     List<Job> getJobsPaginated(
               @Bind("category") String category,
-              @Bind("search") String search,
+              @Bind("t1") String t1,
+              @Bind("t2") String t2,
+              @Bind("t3") String t3,
+              @Bind("t4") String t4,
               @Bind("location") String location,
-              @Bind("jobType") String jobType,
+              @Bind("jt1") String jt1,
+              @Bind("jt2") String jt2,
+              @Bind("jt3") String jt3,
+              @Bind("jt4") String jt4,
               @Bind("skills") String skills,
               @Bind("limit") int limit,
               @Bind("offset") int offset);
 
     @SqlQuery("SELECT COUNT(*) FROM jobs " +
-              "WHERE (:category IS NULL OR :category = '' OR :category = 'all' OR LOWER(category) LIKE CONCAT('%', LOWER(:category), '%') OR (:category = 'remote' AND LOWER(location) LIKE '%remote%')) " +
-              "AND (:search IS NULL OR :search = '' OR LOWER(title) LIKE CONCAT('%', LOWER(:search), '%') OR LOWER(company) LIKE CONCAT('%', LOWER(:search), '%') OR LOWER(location) LIKE CONCAT('%', LOWER(:search), '%')) " +
-              "AND (:location IS NULL OR :location = '' OR LOWER(location) LIKE CONCAT('%', LOWER(:location), '%')) " +
-              "AND (:jobType IS NULL OR :jobType = '' OR LOWER(type) LIKE CONCAT('%', LOWER(:jobType), '%')) " +
-              "AND (:skills IS NULL OR :skills = '' OR LOWER(title) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(description) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(category) LIKE CONCAT('%', LOWER(:skills), '%') OR LOWER(skills) LIKE CONCAT('%', LOWER(:skills), '%'))")
+              "WHERE (:category IS NULL OR :category = '' OR :category = 'all' " +
+              "  OR LOWER(COALESCE(category, '')) LIKE CONCAT('%', LOWER(:category), '%') " +
+              "  OR (:category = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')) " +
+              "  OR (:category = 'it' AND (LOWER(COALESCE(category, '')) IN ('tech', 'it', 'software', 'engineering', 'developer') OR LOWER(COALESCE(category, '')) LIKE '%tech%' OR LOWER(COALESCE(category, '')) LIKE '%software%'))) " +
+              "AND (:t1 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t1), '%')) " +
+              "AND (:t2 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t2), '%')) " +
+              "AND (:t3 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t3), '%')) " +
+              "AND (:t4 IS NULL OR LOWER(CONCAT_WS(' ', id, title, company, location, skills, category, description)) LIKE CONCAT('%', LOWER(:t4), '%')) " +
+              "AND (:location IS NULL OR :location = '' OR LOWER(COALESCE(location, '')) LIKE CONCAT('%', LOWER(:location), '%') OR LOWER(COALESCE(work_mode, '')) LIKE CONCAT('%', LOWER(:location), '%')) " +
+              "AND (:jt1 IS NULL OR " +
+              "  LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt1), '%') OR (:jt1 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')) " +
+              "  OR (:jt2 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt2), '%') OR (:jt2 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')))) " +
+              "  OR (:jt3 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt3), '%') OR (:jt3 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%')))) " +
+              "  OR (:jt4 IS NOT NULL AND (LOWER(COALESCE(type, '')) LIKE CONCAT('%', LOWER(:jt4), '%') OR (:jt4 = 'remote' AND (LOWER(COALESCE(location, '')) LIKE '%remote%' OR LOWER(COALESCE(work_mode, '')) LIKE '%remote%'))))) " +
+              "AND (:skills IS NULL OR :skills = '' OR LOWER(CONCAT_WS(' ', title, description, category, skills)) LIKE CONCAT('%', LOWER(:skills), '%'))")
     int countJobsPaginated(
               @Bind("category") String category,
-              @Bind("search") String search,
+              @Bind("t1") String t1,
+              @Bind("t2") String t2,
+              @Bind("t3") String t3,
+              @Bind("t4") String t4,
               @Bind("location") String location,
-              @Bind("jobType") String jobType,
+              @Bind("jt1") String jt1,
+              @Bind("jt2") String jt2,
+              @Bind("jt3") String jt3,
+              @Bind("jt4") String jt4,
               @Bind("skills") String skills);
 
     @SqlQuery("SELECT " + COLS + "FROM jobs WHERE recruiter_id = :recruiterId ORDER BY posted_on DESC")

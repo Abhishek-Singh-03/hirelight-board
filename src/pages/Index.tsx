@@ -39,12 +39,14 @@ const Index = () => {
   const defaultSwipe = searchParams.get("view") === "swipe";
 
   const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [resumeText, setResumeText] = useState("");
   const [minLPA, setMinLPA] = useState(0);
   const [extractedSkills, setExtractedSkills] = useState<string[]>([]);
   const [isAnalyzed, setIsAnalyzed] = useState(false);
   const [locationFilter, setLocationFilter] = useState("");
+  const [debouncedLocation, setDebouncedLocation] = useState("");
   const [jobTypesFilter, setJobTypesFilter] = useState<string[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -56,8 +58,32 @@ const Index = () => {
 
   useEffect(() => {
     const q = searchParams.get("search");
-    if (q !== null) setSearchTerm(q);
+    if (q !== null) {
+      setSearchTerm(q);
+      setDebouncedSearch(q);
+      setPage(1);
+    }
   }, [searchParams]);
+
+  // Debounce search and location inputs so typing never triggers stale race conditions
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedLocation(locationFilter);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [locationFilter]);
+
+  // Reset pagination to page 1 whenever any query/filter changes (prevents empty OFFSET > count results)
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, selectedCategory, minLPA, debouncedLocation, jobTypesFilter, isAnalyzed, extractedSkills]);
 
   useEffect(() => {
     if (isAuthenticated && isRecruiter) {
@@ -66,14 +92,45 @@ const Index = () => {
   }, [isAuthenticated, isRecruiter, navigate]);
 
   useEffect(() => {
+    const controller = new AbortController();
+
+    const matchesClientFallback = (job: Job, q: string, cat: string, loc: string, types: string[]) => {
+      const hay = `${job.id || ""} ${job.title || ""} ${job.company || ""} ${job.location || ""} ${job.skills || ""} ${job.category || ""} ${job.description || ""}`.toLowerCase();
+      if (q.trim()) {
+        const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        if (!tokens.every((t) => hay.includes(t))) return false;
+      }
+      if (cat && cat !== "all") {
+        const jobCat = (job.category || "").toLowerCase();
+        const jobLoc = (job.location || "").toLowerCase();
+        if (cat === "remote") {
+          if (!jobCat.includes("remote") && !jobLoc.includes("remote")) return false;
+        } else if (cat === "it") {
+          if (!["tech", "it", "software", "engineering", "developer"].some((k) => jobCat.includes(k))) return false;
+        } else if (!jobCat.includes(cat.toLowerCase())) {
+          return false;
+        }
+      }
+      if (loc.trim() && !(job.location || "").toLowerCase().includes(loc.trim().toLowerCase())) {
+        return false;
+      }
+      if (types.length > 0) {
+        const jType = (job.type || "").toLowerCase();
+        const jLoc = (job.location || "").toLowerCase();
+        const hit = types.some((t) => jType.includes(t) || (t === "remote" && jLoc.includes("remote")));
+        if (!hit) return false;
+      }
+      return true;
+    };
+
     const fetchJobs = async () => {
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
         if (selectedCategory !== "all") queryParams.append("category", selectedCategory);
-        if (searchTerm) queryParams.append("search", searchTerm);
+        if (debouncedSearch.trim()) queryParams.append("search", debouncedSearch.trim());
         if (minLPA > 0) queryParams.append("minLPA", minLPA.toString());
-        if (locationFilter) queryParams.append("location", locationFilter);
+        if (debouncedLocation.trim()) queryParams.append("location", debouncedLocation.trim());
         if (jobTypesFilter.length > 0) queryParams.append("jobType", jobTypesFilter.join(","));
         if (isAnalyzed && extractedSkills.length > 0) queryParams.append("skills", extractedSkills.join(","));
         queryParams.append("page", page.toString());
@@ -83,34 +140,80 @@ const Index = () => {
         if (isAuthenticated && user?.token) {
           headers["Authorization"] = `Bearer ${user.token}`;
         }
-        const response = await fetch(`${API_BASE_URL}/jobs?${queryParams.toString()}`, { headers });
+        const response = await fetch(`${API_BASE_URL}/jobs?${queryParams.toString()}`, {
+          headers,
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error(`Failed to fetch jobs: ${response.status}`);
 
         const data = await response.json();
-        const formattedJobs: Job[] = data.jobs ?? data;
-        setJobs(formattedJobs);
-        setTotalCount(data.totalCount ?? formattedJobs.length);
-        setTotalPages(data.totalPages ?? 1);
+        let formattedJobs: Job[] = data.jobs ?? data;
+        let nextTotalCount: number = data.totalCount ?? formattedJobs.length;
+        let nextTotalPages: number = data.totalPages ?? 1;
+
+        // Defense-in-depth fallback if an upstream API uses strict single-phrase / single-type SQL
+        const needsFallback =
+          formattedJobs.length === 0 &&
+          page === 1 &&
+          (/\s+/.test(debouncedSearch.trim()) ||
+            jobTypesFilter.length > 1 ||
+            selectedCategory === "it" ||
+            debouncedSearch.trim().length > 0);
+
+        if (needsFallback) {
+          const wideParams = new URLSearchParams({ page: "1", pageSize: "100" });
+          const wideRes = await fetch(`${API_BASE_URL}/jobs?${wideParams.toString()}`, {
+            headers,
+            signal: controller.signal,
+          });
+          if (wideRes.ok) {
+            const wideData = await wideRes.json();
+            const pool: Job[] = wideData.jobs ?? wideData;
+            const filteredPool = pool.filter((j) =>
+              matchesClientFallback(j, debouncedSearch, selectedCategory, debouncedLocation, jobTypesFilter)
+            );
+            if (filteredPool.length > 0) {
+              formattedJobs = filteredPool.slice(0, 20);
+              nextTotalCount = filteredPool.length;
+              nextTotalPages = Math.max(1, Math.ceil(filteredPool.length / 20));
+            }
+          }
+        }
+
+        if (!controller.signal.aborted) {
+          setJobs(formattedJobs);
+          setTotalCount(nextTotalCount);
+          setTotalPages(nextTotalPages);
+        }
       } catch (err) {
-        console.error("Failed to load jobs", err);
+        if ((err as Error).name !== "AbortError") {
+          console.error("Failed to load jobs", err);
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchJobs();
-  }, [selectedCategory, searchTerm, minLPA, locationFilter, jobTypesFilter, isAnalyzed, extractedSkills, page, isAuthenticated, user?.token]);
+    return () => controller.abort();
+  }, [selectedCategory, debouncedSearch, minLPA, debouncedLocation, jobTypesFilter, isAnalyzed, extractedSkills, page, isAuthenticated, user?.token]);
 
   const handleClearAllFilters = () => {
     setSelectedCategory("all");
     setSearchTerm("");
+    setDebouncedSearch("");
     setMinLPA(0);
     setLocationFilter("");
+    setDebouncedLocation("");
     setJobTypesFilter([]);
     setPage(1);
   };
 
   const handleSearchSubmit = () => {
+    setDebouncedSearch(searchTerm);
+    setPage(1);
     const el = document.getElementById("jobs");
     if (el) el.scrollIntoView({ behavior: "smooth" });
   };
@@ -346,6 +449,7 @@ const Index = () => {
               page={page}
               totalPages={totalPages}
               onPageChange={setPage}
+              onResetFilters={handleClearAllFilters}
               defaultSwipeMode={defaultSwipe}
             />
           </div>
