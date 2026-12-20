@@ -41,27 +41,38 @@ public class RateLimitFilter implements ContainerRequestFilter {
         String ip = getClientIp();
         long now = System.currentTimeMillis();
 
+        // Bound map growth over long uptime by pruning stale IP buckets
+        if (requestCounts.size() > 1000) {
+            requestCounts.entrySet().removeIf(entry -> {
+                LinkedList<Long> list = entry.getValue();
+                synchronized (list) {
+                    return list.isEmpty() || (now - list.peekLast() > windowMillis);
+                }
+            });
+        }
+
         requestCounts.compute(ip, (key, timestamps) -> {
             if (timestamps == null) {
                 timestamps = new LinkedList<>();
             }
-            
-            // Remove old timestamps outside the window
-            while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMillis) {
-                timestamps.pollFirst();
-            }
 
-            // Check limit
-            if (timestamps.size() >= limit) {
-                // Rate limit exceeded
-                requestContext.abortWith(Response.status(429)
-                        .entity("{\"error\": \"Rate limit exceeded. Please try again later.\"}")
-                        .type("application/json")
-                        .build());
-            } else {
-                timestamps.addLast(now);
+            synchronized (timestamps) {
+                // Remove old timestamps outside the window
+                while (!timestamps.isEmpty() && now - timestamps.peekFirst() > windowMillis) {
+                    timestamps.pollFirst();
+                }
+
+                // Check limit
+                if (timestamps.size() >= limit) {
+                    requestContext.abortWith(Response.status(429)
+                            .entity("{\"error\": \"Rate limit exceeded. Please try again later.\"}")
+                            .type("application/json")
+                            .build());
+                } else {
+                    timestamps.addLast(now);
+                }
+                return timestamps;
             }
-            return timestamps;
         });
     }
 

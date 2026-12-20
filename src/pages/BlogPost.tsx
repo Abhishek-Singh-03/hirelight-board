@@ -7,8 +7,8 @@ import { AppShell } from "@/components/AppShell";
 import { Footer } from "@/components/Footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Calendar, Clock, Share2, BookOpen } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
+import { ArrowLeft, Calendar, Clock, Share2, BookOpen, RefreshCw } from "lucide-react";
+import { API_BASE_URL, ApiHttpError, fetchJsonWithRetry } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { usePageSEO } from "@/lib/seo";
 import { motion, useScroll, useSpring } from "framer-motion";
@@ -36,6 +36,9 @@ export default function BlogPost() {
   const [post, setPost] = useState<BlogPostData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [headings, setHeadings] = useState<{ id: string; text: string; level: number }[]>([]);
   const [activeId, setActiveId] = useState<string>("");
 
@@ -88,29 +91,44 @@ export default function BlogPost() {
   }, [post]);
 
   useEffect(() => {
+    if (!slug) {
+      setNotFound(true);
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
     setLoading(true);
     setNotFound(false);
-    fetch(`${API_BASE_URL}/blog/${slug}`)
-      .then((r) => {
-        if (!r.ok) throw new Error("not found");
-        return r.json();
-      })
+    setLoadError(false);
+    setWakingUp(false);
+
+    fetchJsonWithRetry<BlogPostData>(`${API_BASE_URL}/blog/${slug}`, {
+      signal: controller.signal,
+      onRetry: () => setWakingUp(true),
+    })
       .then((data) => {
         setPost(data);
         setLoading(false);
       })
-      .catch(() => {
-        setNotFound(true);
+      .catch((err) => {
+        if ((err as Error)?.name === "AbortError") return;
+        if (err instanceof ApiHttpError && err.status === 404) {
+          setNotFound(true);
+        } else {
+          setLoadError(true);
+        }
         setLoading(false);
       });
-  }, [slug]);
+
+    return () => controller.abort();
+  }, [slug, reloadToken]);
 
   useEffect(() => {
     if (!post) return;
     const extractedHeadings: { id: string; text: string; level: number }[] = [];
     const regex = /^(#{2,3})\s+(.+)$/gm;
     let match: RegExpExecArray | null;
-    while ((match = regex.exec(post.content)) !== null) {
+    while ((match = regex.exec(post.content || "")) !== null) {
       let text = match[2].trim();
       text = text.replace(/[*_`~[\]()]/g, "");
       const id = text
@@ -162,8 +180,36 @@ export default function BlogPost() {
 
       {loading ? (
         <div className="max-w-4xl mx-auto px-4 py-16 space-y-4">
+          {wakingUp && (
+            <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-indigo-800 flex items-center gap-2.5">
+              <RefreshCw className="h-4 w-4 animate-spin shrink-0 text-indigo-600" />
+              <span>Waking up the editorial server — loading this article automatically...</span>
+            </div>
+          )}
           <div className="h-8 w-3/4 bg-slate-200 rounded animate-pulse" />
           <div className="h-64 w-full bg-slate-200 rounded-xl animate-pulse" />
+        </div>
+      ) : loadError ? (
+        <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+          <BookOpen className="h-12 w-12 text-slate-300 mx-auto" />
+          <h1 className="text-xl font-bold text-slate-900">Unable to load article</h1>
+          <p className="text-sm text-slate-500">
+            The editorial server may still be waking up. Please try again in a moment.
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <Button
+              size="sm"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+              onClick={() => setReloadToken((n) => n + 1)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry
+            </Button>
+            <Link to="/blog">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <ArrowLeft className="h-4 w-4" /> Back to Career Blog
+              </Button>
+            </Link>
+          </div>
         </div>
       ) : notFound || !post ? (
         <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
@@ -210,15 +256,15 @@ export default function BlogPost() {
             <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-500 pt-1">
               <span className="inline-flex items-center gap-2 font-medium text-slate-800">
                 <span className="w-7 h-7 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-xs font-semibold text-indigo-700">
-                  {post.authorName.charAt(0).toUpperCase()}
+                  {(post.authorName || "GoJobWise Team").charAt(0).toUpperCase()}
                 </span>
-                {post.authorName}
+                {post.authorName || "GoJobWise Team"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5" /> {post.createdAt}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5" /> {readingTime(post.content)}
+                <Clock className="h-3.5 w-3.5" /> {readingTime(post.content || "")}
               </span>
             </div>
           </header>
@@ -234,7 +280,7 @@ export default function BlogPost() {
             <div className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl p-6 sm:p-10">
               <article className="prose prose-slate dark:prose-invert max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-headings:scroll-mt-24 prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-a:underline hover:prose-a:text-indigo-700 prose-pre:bg-slate-900 prose-pre:text-slate-100 prose-code:text-indigo-700 dark:prose-code:text-indigo-300 prose-code:bg-indigo-50 dark:prose-code:bg-indigo-950/60 prose-code:rounded prose-code:px-1.5 prose-code:py-0.5 prose-img:rounded-lg">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]}>
-                  {post.content}
+                  {post.content || ""}
                 </ReactMarkdown>
               </article>
 

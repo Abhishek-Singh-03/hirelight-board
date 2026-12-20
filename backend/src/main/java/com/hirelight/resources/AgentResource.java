@@ -142,11 +142,8 @@ public class AgentResource {
 
         agentDao.touchLastRun(user.getId());
 
-        // Fetch candidate matching jobs from DB
-        List<Job> candidateJobs = jobDao.getAllJobs();
-        if (candidateJobs.size() > 50) {
-            candidateJobs = candidateJobs.subList(0, 50); // prioritize recent 50
-        }
+        // Fetch top 50 recent candidate jobs directly via SQL LIMIT instead of loading all descriptions
+        List<Job> candidateJobs = jobDao.getRecentJobs(50);
 
         List<Map<String, Object>> results = new ArrayList<>();
         boolean hasAiKey = aiConfigOpt.isPresent() && aiConfigOpt.get().isValid() && aiConfigOpt.get().getApiKey() != null;

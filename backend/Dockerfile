@@ -9,4 +9,4 @@ WORKDIR /app
 COPY --from=build /app/target/hirelight-backend-1.0-SNAPSHOT.jar ./app.jar
 COPY config.yml .
 EXPOSE 8080
-CMD ["java", "-jar", "app.jar", "server", "config.yml"]
+CMD ["java", "-Xms64m", "-Xmx240m", "-XX:MaxMetaspaceSize=120m", "-XX:ReservedCodeCacheSize=48m", "-Xss256k", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar", "server", "config.yml"]

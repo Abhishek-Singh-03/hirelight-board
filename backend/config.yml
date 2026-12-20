@@ -19,6 +19,8 @@ server:
     - type: http
       port: ${PORT:-8080}
       useForwardedHeaders: true
+  minThreads: 4
+  maxThreads: 32
   adminConnectors:
     - type: http
       port: 8081

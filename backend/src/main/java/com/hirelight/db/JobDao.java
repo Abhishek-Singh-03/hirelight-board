@@ -22,6 +22,12 @@ public interface JobDao {
     @SqlQuery("SELECT " + COLS + "FROM jobs ORDER BY posted_on DESC")
     List<Job> getAllJobs();
 
+    @SqlQuery("SELECT " + COLS + "FROM jobs ORDER BY posted_on DESC LIMIT :limit")
+    List<Job> getRecentJobs(@Bind("limit") int limit);
+
+    @SqlQuery("SELECT CAST(id AS CHAR) FROM jobs ORDER BY posted_on DESC")
+    List<String> getAllJobIds();
+
     /**
      * Paginated + server-side tokenized & multi-filter query.
      * Supports multi-word search (up to 4 space-separated tokens matching across title, company,

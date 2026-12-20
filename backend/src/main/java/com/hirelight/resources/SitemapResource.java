@@ -1,7 +1,6 @@
 package com.hirelight.resources;
 
 import com.hirelight.api.BlogPost;
-import com.hirelight.api.Job;
 import com.hirelight.db.BlogDao;
 import com.hirelight.db.JobDao;
 import jakarta.ws.rs.GET;
@@ -25,7 +24,7 @@ public class SitemapResource {
 
     @GET
     public String getSitemap() {
-        List<Job> jobs = jobDao.getAllJobs();
+        List<String> jobIds = jobDao.getAllJobIds();
         List<BlogPost> blogPosts = blogDao.getPublishedPosts();
 
         StringBuilder xml = new StringBuilder();
@@ -47,8 +46,8 @@ public class SitemapResource {
         }
 
         // Job detail pages
-        for (Job job : jobs) {
-            addUrl(xml, DOMAIN + "/jobs/" + job.getId(), "weekly", "0.8");
+        for (String jobId : jobIds) {
+            addUrl(xml, DOMAIN + "/jobs/" + jobId, "weekly", "0.8");
         }
 
         xml.append("</urlset>");

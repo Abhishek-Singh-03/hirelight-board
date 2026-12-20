@@ -5,8 +5,8 @@ import { Footer } from "@/components/Footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookOpen, Clock, ArrowRight, Sparkles, Search, Tag } from "lucide-react";
-import { API_BASE_URL } from "@/lib/api";
+import { BookOpen, Clock, ArrowRight, Sparkles, Search, Tag, RefreshCw } from "lucide-react";
+import { API_BASE_URL, fetchJsonWithRetry } from "@/lib/api";
 import { usePageSEO } from "@/lib/seo";
 
 interface BlogPostSummary {
@@ -34,18 +34,35 @@ export default function Blog() {
 
   const [posts, setPosts] = useState<BlogPostSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [wakingUp, setWakingUp] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTag, setSelectedTag] = useState<string>("All");
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/blog`)
-      .then((r) => (r.ok ? r.json() : []))
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    setWakingUp(false);
+
+    fetchJsonWithRetry<BlogPostSummary[]>(`${API_BASE_URL}/blog`, {
+      signal: controller.signal,
+      onRetry: () => setWakingUp(true),
+    })
       .then((data) => {
         setPosts(Array.isArray(data) ? data : []);
+        setLoadError(false);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, []);
+      .catch((err) => {
+        if ((err as Error)?.name === "AbortError") return;
+        setLoadError(true);
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [reloadToken]);
 
   const allTags = useMemo(() => {
     const tagSet = new Set<string>();
@@ -103,7 +120,11 @@ export default function Blog() {
               />
             </div>
             <p className="text-xs font-medium text-slate-500 tabular-nums">
-              {filteredPosts.length} {filteredPosts.length === 1 ? "article" : "articles"} published
+              {loading
+                ? "Loading articles..."
+                : loadError
+                  ? "Unable to fetch articles"
+                  : `${filteredPosts.length} ${filteredPosts.length === 1 ? "article" : "articles"} published`}
             </p>
           </div>
 
@@ -133,6 +154,12 @@ export default function Blog() {
         {/* Loading State */}
         {loading ? (
           <div className="space-y-6">
+            {wakingUp && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 text-xs sm:text-sm text-indigo-800 flex items-center gap-2.5">
+                <RefreshCw className="h-4 w-4 animate-spin shrink-0 text-indigo-600" />
+                <span>Waking up the editorial server — loading your articles automatically...</span>
+              </div>
+            )}
             <div className="bg-white border border-slate-200 rounded-xl h-72 animate-pulse" />
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {Array.from({ length: 3 }).map((_, idx) => (
@@ -142,6 +169,24 @@ export default function Blog() {
                 />
               ))}
             </div>
+          </div>
+        ) : loadError ? (
+          <div className="bg-white border border-dashed border-slate-300 rounded-xl py-16 px-4 text-center space-y-3">
+            <BookOpen className="h-10 w-10 text-slate-300 mx-auto" />
+            <h2 className="text-base font-semibold text-slate-900">
+              Editorial server is temporarily unavailable
+            </h2>
+            <p className="text-sm text-slate-500 max-w-md mx-auto">
+              The backend may still be starting up. Please click Retry to load published articles.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setReloadToken((n) => n + 1)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry loading articles
+            </Button>
           </div>
         ) : filteredPosts.length === 0 ? (
           <div className="bg-white border border-dashed border-slate-300 rounded-xl py-16 px-4 text-center">
@@ -222,17 +267,17 @@ export default function Blog() {
                     <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-xs font-semibold text-indigo-700">
-                          {featuredPost.authorName.charAt(0).toUpperCase()}
+                          {(featuredPost.authorName || "GoJobWise Team").charAt(0).toUpperCase()}
                         </div>
                         <div>
                           <p className="text-xs font-semibold text-slate-900">
-                            {featuredPost.authorName}
+                            {featuredPost.authorName || "GoJobWise Team"}
                           </p>
                           <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
                             <span>{featuredPost.createdAt}</span>
                             <span>·</span>
                             <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> {readingTime(featuredPost.excerpt)}
+                              <Clock className="h-3 w-3" /> {readingTime(featuredPost.excerpt || "")}
                             </span>
                           </p>
                         </div>
@@ -295,14 +340,14 @@ export default function Blog() {
                         <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-semibold text-slate-700 shrink-0">
-                              {post.authorName.charAt(0).toUpperCase()}
+                              {(post.authorName || "GoJobWise Team").charAt(0).toUpperCase()}
                             </div>
                             <span className="truncate font-medium text-slate-700">
-                              {post.authorName}
+                              {post.authorName || "GoJobWise Team"}
                             </span>
                           </div>
                           <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-slate-400">
-                            <Clock className="h-3 w-3" /> {readingTime(post.excerpt)}
+                            <Clock className="h-3 w-3" /> {readingTime(post.excerpt || "")}
                           </span>
                         </div>
                       </div>
